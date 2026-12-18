@@ -101,7 +101,13 @@ jobs:
             "https://repo.r-wasm.org/bin/emscripten/contrib/$ver"
           cp offline/start.R offline/LIESMICH.txt "$o/"
           cp offline/app/index.html offline/app/beispiel.R "$o/app/"
+      # Ordner auch bei Testfehlern sichern, zum Nachstellen.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ordner-offline
+          path: sicr-offline
       - name: Offline testen
+        timeout-minutes: 20
         run: |
           npm install --silent --prefix /tmp/pw playwright-core
           PW_MODULE=/tmp/pw/node_modules/ PW_PAKET=playwright-core PW_CHANNEL=chrome \

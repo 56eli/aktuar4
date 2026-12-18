@@ -19,9 +19,17 @@ const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.
 try {
   const p = await b.newPage(); const aussen = [];
   await p.route('**/*', (q) => { const u = new URL(q.request().url()); if (u.hostname === '127.0.0.1') return q.continue(); aussen.push(u.href); return q.abort(); });
+  p.on('console', (m) => console.log('konsole:', m.text()));
+  p.on('pageerror', (e) => console.log('seitenfehler:', e.message));
+  p.on('requestfailed', (q) => console.log('anfrage fehlgeschlagen:', q.url(), q.failure()?.errorText));
   const t0 = Date.now();
   await p.goto(url + '?auto=1');
-  await p.waitForFunction(() => /\n(DONE|ERROR)\n$/.test(document.getElementById('out').textContent), null, { timeout: 900000 });
+  try {
+    await p.waitForFunction(() => /\n(DONE|ERROR)\n$/.test(document.getElementById('out').textContent), null, { timeout: 900000 });
+  } catch (e) {
+    console.log('ZEITÜBERSCHREITUNG; status:', await p.textContent('#status'), '\nausgabe:', await p.textContent('#out'));
+    throw e;
+  }
   const text = await p.textContent('#out');
   console.log(text.split('\n').slice(-25).join('\n'));
   console.log('status:', await p.textContent('#status'), `(${((Date.now() - t0) / 1000).toFixed(1)} s ab Seitenaufruf)`);
