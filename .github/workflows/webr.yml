@@ -28,7 +28,8 @@ jobs:
           repo-path: _site
           webr-image: ghcr.io/r-wasm/webr:v0.6.1
       # Das Quellpaket kommt aus dem Job quelle; hier nur das wasm-Binärpaket weitergeben.
-      - run: rm -rf _site/src
+      # Der webR-Container schreibt die Dateien als root, daher sudo.
+      - run: sudo rm -rf _site/src
       - uses: actions/upload-artifact@v4
         with:
           name: paket-wasm
