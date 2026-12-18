@@ -155,7 +155,7 @@ test_that("cpp engine matches R engine for known claims with XL reinsurance", {
          r <- run_engine("r", reinsurance_envelope_args, n = n, seed = seed)
          cpp <- run_engine("cpp", reinsurance_envelope_args, n = n, seed = seed)
          expect_gt(stats_env$cpp, 0L)
-         expect_equal(cpp$result, r$result, tolerance = 1e-10)
+         expect_equal(cpp$result, r$result, tolerance = 1e-12)
          expect_identical(dimnames(cpp$result), dimnames(r$result))
          expect_identical(attr(cpp$result, "ibnr_list"),
                           attr(r$result, "ibnr_list"))
@@ -185,7 +185,7 @@ test_that("cpp engine handles zero future payments and zero quota share", {
    for (seed in c(12345, 42)) {
       r <- run_engine("r", args, n = 7, seed = seed)
       cpp <- run_engine("cpp", args, n = 7, seed = seed)
-      expect_equal(cpp$result, r$result, tolerance = 1e-10)
+      expect_equal(cpp$result, r$result, tolerance = 1e-12)
       expect_identical(cpp$seed, r$seed)
    }
 })
@@ -201,6 +201,7 @@ test_that("cpp engine summary text matches R engine", {
             list(n = 7, seed = 12345, progress = FALSE, summary = TRUE))))
       list(result = result, text = text, seed = .Random.seed)
    }
+   # Printed numbers are rounded, so this is looser than the 1e-12 result checks.
    compare_text <- function(a, b, tol = 1e-8) {
       expect_identical(length(a), length(b))
       pattern <- "-?[0-9]+(?:\\.[0-9]{3})*(?:,[0-9]+)?(?:[eE][+-]?[0-9]+)?"
@@ -223,7 +224,7 @@ test_that("cpp engine summary text matches R engine", {
    r <- run_summary("r")
    cpp <- run_summary("cpp")
    compare_text(r$text, cpp$text)
-   expect_equal(cpp$result, r$result, tolerance = 1e-10)
+   expect_equal(cpp$result, r$result, tolerance = 1e-12)
    expect_identical(cpp$seed, r$seed)
 })
 
@@ -286,7 +287,7 @@ test_that("cpp reinsurance progress branch matches R engine", {
    }
    r <- run_progress("r", reinsurance_envelope_args)
    cpp <- run_progress("cpp", reinsurance_envelope_args)
-   expect_equal(cpp$result, r$result, tolerance = 1e-10)
+   expect_equal(cpp$result, r$result, tolerance = 1e-12)
    expect_identical(cpp$seed, r$seed)
 
    ibnr_args <- c(full_ibnr_args, list(reinsurance = reinsurance_xmpl))
