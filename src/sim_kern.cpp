@@ -1,6 +1,7 @@
 #include <Rcpp.h>
 #include <R_ext/Random.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <vector>
 
@@ -497,10 +498,21 @@ static IbnrResult sample_ibnr(const XlInputs& xl,
 // ruft dabei die obigen R-Ersatzfunktionen in derselben Reihenfolge auf.
 // Schneller als R, weil alle Eingaben vor der Schleife in Pointer-Strukturen
 // entpackt werden und pro Realisation kein R-Objekt angelegt wird.
+// Misst die Zeit je Schritt und meldet Fortschritt an die Weboberfläche, damit
+// sie den langsamsten Schritt und einen Live-Zähler anzeigen kann.
 // [[Rcpp::export]]
 Rcpp::List sicr_sim_known_cpp(Rcpp::List known, Rcpp::List xl,
-                              Rcpp::List ibnr, Rcpp::List annuities, int n) {
+                              Rcpp::List ibnr, Rcpp::List annuities, int n,
+                              Rcpp::Nullable<Rcpp::Function> progress,
+                              int progress_every) {
+   if (progress_every < 1) {
+      Rcpp::stop("progress_every must be at least 1");
+   }
    Rcpp::RNGScope rng_scope;
+
+   const bool report_progress = progress.isNotNull();
+   SEXP progress_fun = report_progress ? progress.get() : R_NilValue;
+   double step_seconds[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 
    KnownInputs k;
    k.claims_count = Rcpp::as<int>(known["claims_count"]);
@@ -707,6 +719,7 @@ Rcpp::List sicr_sim_known_cpp(Rcpp::List known, Rcpp::List xl,
          std::fill(future_realisation.begin(), future_realisation.end(), 0.0);
       }
 
+      auto t_mark = std::chrono::steady_clock::now();
       for (int year = 1; year <= k.end_of_tail; ++year) {
          sample_next_year(
             k, an.include_future_annuities, year,
@@ -716,16 +729,28 @@ Rcpp::List sicr_sim_known_cpp(Rcpp::List known, Rcpp::List xl,
                ? nullptr
                : future_annuities_indices.data());
       }
+      auto t_now = std::chrono::steady_clock::now();
+      step_seconds[0] +=
+         std::chrono::duration<double>(t_now - t_mark).count();
+      t_mark = t_now;
 
       if (an.include_active_annuities) {
          roll_out_active_annuities(
             an, claims_count, active_realisation.data());
+         t_now = std::chrono::steady_clock::now();
+         step_seconds[1] +=
+            std::chrono::duration<double>(t_now - t_mark).count();
+         t_mark = t_now;
       }
 
       if (an.include_future_annuities) {
          roll_out_annuity(
             k, an, future_realisation.data(),
             future_annuities_indices.data());
+         t_now = std::chrono::steady_clock::now();
+         step_seconds[2] +=
+            std::chrono::duration<double>(t_now - t_mark).count();
+         t_mark = t_now;
       }
 
       std::fill(gross_realisation.begin(), gross_realisation.end(), 0.0);
@@ -761,6 +786,10 @@ Rcpp::List sicr_sim_known_cpp(Rcpp::List known, Rcpp::List xl,
          }
       }
       gross_results[realisation] = realisation_sum;
+      t_now = std::chrono::steady_clock::now();
+      step_seconds[3] +=
+         std::chrono::duration<double>(t_now - t_mark).count();
+      t_mark = t_now;
 
       if (xl_in.include_reinsurance) {
          const double realisation_reinsurance_sum = xl_cashflow(
@@ -768,6 +797,10 @@ Rcpp::List sicr_sim_known_cpp(Rcpp::List known, Rcpp::List xl,
             history_gross_end.data(), history_indexed_end.data(),
             reinsurance_xl_accum.begin());
          reinsurance_results[realisation] = realisation_reinsurance_sum;
+         t_now = std::chrono::steady_clock::now();
+         step_seconds[4] +=
+            std::chrono::duration<double>(t_now - t_mark).count();
+         t_mark = t_now;
       }
 
       if (ib.include_ibnr) {
@@ -779,6 +812,17 @@ Rcpp::List sicr_sim_known_cpp(Rcpp::List known, Rcpp::List xl,
          if (xl_in.include_reinsurance) {
             reinsurance_results[realisation] += ibnr_result.xl_sum;
          }
+         t_now = std::chrono::steady_clock::now();
+         step_seconds[5] +=
+            std::chrono::duration<double>(t_now - t_mark).count();
+         t_mark = t_now;
+      }
+
+      const int done = realisation + 1;
+      if (report_progress &&
+          (done % progress_every == 0 || done == n)) {
+         Rcpp::Function callback(progress_fun);
+         callback(done);
       }
    }
 
@@ -797,6 +841,14 @@ Rcpp::List sicr_sim_known_cpp(Rcpp::List known, Rcpp::List xl,
       }
    }
 
+   Rcpp::NumericVector step_seconds_out(6);
+   for (int i = 0; i < 6; ++i) {
+      step_seconds_out[i] = step_seconds[i];
+   }
+   step_seconds_out.attr("names") = Rcpp::CharacterVector::create(
+      "known", "active_annuities", "future_annuities",
+      "aggregation", "xl", "ibnr");
+
    return Rcpp::List::create(
       Rcpp::Named("gross_accum") = gross_accum,
       Rcpp::Named("claim_accum") = claim_accum,
@@ -807,5 +859,6 @@ Rcpp::List sicr_sim_known_cpp(Rcpp::List known, Rcpp::List xl,
       Rcpp::Named("reinsurance_xl_accum") = reinsurance_xl_accum,
       Rcpp::Named("reinsurance_results") = reinsurance_results,
       Rcpp::Named("ibnr_sum") = ibnr_sum,
-      Rcpp::Named("ibnr_reinsurance_xl_sum") = ibnr_reinsurance_xl_sum);
+      Rcpp::Named("ibnr_reinsurance_xl_sum") = ibnr_reinsurance_xl_sum,
+      Rcpp::Named("step_seconds") = step_seconds_out);
 }

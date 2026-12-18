@@ -478,3 +478,62 @@ test_that("cpp engine result is bit-identical to the pre-restructure kernel", {
    expect_identical(golden_hash(cpp$result), "c9ca29e12e7f1625b83776dd319ff931")
    expect_identical(golden_hash(cpp$seed), "61fa4932621538e73991e3f39ddbd423")
 })
+
+test_that("cpp progress callback does not change results or RNG state", {
+   old <- options(sicr.engine = "cpp")
+   on.exit(options(old), add = TRUE)
+   set.seed(999)
+   result_quiet <- do.call(sicr, c(
+      full_args,
+      list(n = 20, seed = 12345, progress = FALSE, summary = FALSE)))
+   seed_quiet <- .Random.seed
+   set.seed(999)
+   output <- capture.output(
+      result_progress <- do.call(sicr, c(
+         full_args,
+         list(n = 20, seed = 12345, progress = TRUE, summary = FALSE))))
+   seed_progress <- .Random.seed
+   expect_identical(result_progress, result_quiet)
+   expect_identical(seed_progress, seed_quiet)
+   expect_true(any(grepl("20 of 20", output, fixed = TRUE)))
+})
+
+test_that("cpp step timings have expected names and values", {
+   run_engine("cpp", full_args, n = 5, seed = 12345)
+   step_seconds <- sicr:::.sicr_engine_stats$step_seconds
+   expect_identical(
+      names(step_seconds),
+      c("known", "active_annuities", "future_annuities",
+        "aggregation", "xl", "ibnr"))
+   expect_true(all(is.finite(step_seconds)))
+   expect_true(all(step_seconds >= 0))
+   expect_gt(step_seconds[["xl"]], 0)
+   run_engine("r", full_args, n = 2, seed = 12345)
+   expect_null(sicr:::.sicr_engine_stats$step_seconds)
+})
+
+test_that("cpp kernel calls progress every progress_every and at n", {
+   captured <- NULL
+   original <- getFromNamespace("sicr_sim_known_cpp", "sicr")
+   testthat::local_mocked_bindings(
+      sicr_sim_known_cpp = function(known, xl, ibnr, annuities, n,
+                                    progress, progress_every) {
+         captured <<- list(
+            known = known, xl = xl, ibnr = ibnr, annuities = annuities,
+            n = n, progress = progress, progress_every = progress_every)
+         original(known, xl, ibnr, annuities, n, progress, progress_every)
+      },
+      .package = "sicr"
+   )
+   run_engine("cpp", full_args, n = 3, seed = 12345)
+   expect_false(is.null(captured))
+   calls <- integer(0)
+   call_args <- captured
+   call_args$n <- 7L
+   call_args$progress <- function(done) {
+      calls <<- c(calls, done)
+   }
+   call_args$progress_every <- 3L
+   do.call(sicr:::sicr_sim_known_cpp, call_args)
+   expect_identical(calls, c(3L, 6L, 7L))
+})

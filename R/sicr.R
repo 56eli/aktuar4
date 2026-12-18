@@ -445,6 +445,7 @@ sicr <- function(n,
 .sicr_engine_stats <- new.env(parent = emptyenv())
 .sicr_engine_stats$cpp <- 0L
 .sicr_engine_stats$r <- 0L
+.sicr_engine_stats$step_seconds <- NULL
 
 # Validate and flatten IBNR inputs for the C++ kernel; NULL means fall back
 # to the unchanged R engine.
@@ -1311,74 +1312,48 @@ sicr <- function(n,
             "future_dev_year_since_large"
          )]
       )
-      if (progress) {
-         # One kernel call per realisation keeps the progress updates live;
-         # the shared RNG stream is unchanged.
-         for (realisation in seq_len(n)) {
-            progress_percentage <- realisation / n * 100
+      progress_callback <- if (progress) {
+         function(done) {
+            progress_percentage <- done / n * 100
             duration <- Sys.time() - start_time
-            cat("\r", " ", realisation, " of ", n, " (", progress_percentage, "%", ")",
+            cat("\r", " ", done, " of ", n, " (", progress_percentage, "%", ")",
                 " --- remaining time approx. " ,
-                nice_format(duration / max(realisation - 1, 1) * (n - realisation + 1)), "          "
+                nice_format(duration / max(done - 1, 1) * (n - done + 1)), "          "
                 , sep = "")
             flush.console()
-            cpp_result <- do.call(sicr_sim_known_cpp,
-                                  c(cpp_args, list(n = 1L)))
-            gross_accum <- gross_accum + cpp_result$gross_accum
-            claim_accum <- claim_accum + cpp_result$claim_accum
-            if (include_active_annuities) {
-               active_accum <- active_accum + cpp_result$active_accum
-            }
-            if (include_future_annuities) {
-               future_accum <- future_accum + cpp_result$future_accum
-            }
-            gross_results[realisation] <- cpp_result$gross_results[1]
-            if (include_reinsurance) {
-               reinsurance_xl_array <-
-                  reinsurance_xl_array + cpp_result$reinsurance_xl_accum
-               reinsurance_results[realisation] <-
-                  cpp_result$reinsurance_results[1]
-            }
-            if (include_ibnr) {
-               ibnr_array <- ibnr_array + cpp_result$ibnr_sum
-               if (include_reinsurance) {
-                  ibnr_reinsurance_xl_array <-
-                     ibnr_reinsurance_xl_array +
-                     cpp_result$ibnr_reinsurance_xl_sum
-               }
-            }
-         }
-         gross_accum <- gross_accum / n
-         claim_accum <- claim_accum / n
-         if (include_reinsurance) {
-            reinsurance_xl_array <- reinsurance_xl_array / n
          }
       } else {
-         cpp_result <- do.call(sicr_sim_known_cpp,
-                               c(cpp_args, list(n = as.integer(n))))
-         gross_accum <- cpp_result$gross_accum
-         claim_accum <- cpp_result$claim_accum
-         if (include_active_annuities) {
-            active_accum <- cpp_result$active_accum
-         }
-         if (include_future_annuities) {
-            future_accum <- cpp_result$future_accum
-         }
-         gross_results <- cpp_result$gross_results
+         NULL
+      }
+      cpp_result <- do.call(sicr_sim_known_cpp,
+                            c(cpp_args, list(
+                               n = as.integer(n),
+                               progress = progress_callback,
+                               progress_every = max(1L, n %/% 100L))))
+      .sicr_engine_stats$step_seconds <- cpp_result$step_seconds
+      gross_accum <- cpp_result$gross_accum
+      claim_accum <- cpp_result$claim_accum
+      if (include_active_annuities) {
+         active_accum <- cpp_result$active_accum
+      }
+      if (include_future_annuities) {
+         future_accum <- cpp_result$future_accum
+      }
+      gross_results <- cpp_result$gross_results
+      if (include_reinsurance) {
+         reinsurance_xl_array <- cpp_result$reinsurance_xl_accum
+         reinsurance_results <- cpp_result$reinsurance_results
+      }
+      if (include_ibnr) {
+         ibnr_array <- cpp_result$ibnr_sum
          if (include_reinsurance) {
-            reinsurance_xl_array <- cpp_result$reinsurance_xl_accum
-            reinsurance_results <- cpp_result$reinsurance_results
-         }
-         if (include_ibnr) {
-            ibnr_array <- cpp_result$ibnr_sum
-            if (include_reinsurance) {
-               ibnr_reinsurance_xl_array <-
-                  cpp_result$ibnr_reinsurance_xl_sum
-            }
+            ibnr_reinsurance_xl_array <-
+               cpp_result$ibnr_reinsurance_xl_sum
          }
       }
    } else {
       .sicr_engine_stats$r <- .sicr_engine_stats$r + 1L
+      .sicr_engine_stats$step_seconds <- NULL
    for (realisation in seq(n)) {
       # each realisation starts with the initial reserve class and development year
       current_reserve_class <- initial_reserve_class
