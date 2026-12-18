@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>sicr offline</title>
+<!-- Rechnet sicr mit dem C++-Kern als WebAssembly in webR, ganz im Browser. Alle Dateien kommen aus diesem
+     Ordner (webr/ und repo/), ausgeliefert von start.R über R's eingebauten Hilfe-Server; kein Netz nötig.
+     ?auto=1 führt beispiel.R sofort aus und schreibt am Ende DONE oder ERROR (für den Test). -->
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 70rem; margin: 1.5rem auto; padding: 0 1rem; color: #222; }
+  textarea { width: 100%; height: 22rem; font-family: ui-monospace, monospace; font-size: .85rem; tab-size: 2; }
+  pre { background: #f3f3f3; padding: .75rem 1rem; max-height: 30rem; overflow: auto; white-space: pre-wrap; font-size: .85rem; }
+  button { font-size: 1rem; padding: .3rem 1rem; }
+  #status { font-weight: bold; }
+  .fehler { color: #b00020; }
+  #bilder canvas { max-width: 100%; border: 1px solid #ccc; margin: .5rem 0; display: block; }
+</style>
+</head>
+<body>
+<h1>sicr offline</h1>
+<p id="status">webR wird geladen …</p>
+<p>Gerechnet wird hier im Browser; die Daten verlassen den Rechner nicht.</p>
+
+<h2>1. Dateien</h2>
+<p><input type="file" id="hochladen" multiple disabled> liegen danach im Ordner <code>daten/</code>.</p>
+<ul id="dateien"></ul>
+
+<h2>2. R-Skript</h2>
+<textarea id="skript" spellcheck="false"></textarea>
+<p><button id="los" disabled>Ausführen</button> <button id="beispiel">Beispiel laden</button></p>
+
+<h2>3. Ausgabe</h2>
+<pre id="out"></pre>
+<div id="bilder"></div>
+
+<h2>4. Ergebnisse</h2>
+<p>Alles, was das Skript in den Ordner <code>ergebnis/</code> schreibt:</p>
+<ul id="ergebnisse"></ul>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const out = $('out');
+const log = (s, cls) => { const span = document.createElement('span'); if (cls) span.className = cls; span.textContent = s + '\n'; out.append(span); };
+const auto = new URLSearchParams(location.search).has('auto');
+const HOME = '/home/web_user';
+const beispiel = async () => (await fetch('beispiel.R')).text();
+// Für den Test: Ergebnisdateien als Base64, damit sie nativ verglichen werden können.
+window.__ergebnis = {};
+
+$('skript').value = (!auto && localStorage.getItem('sicr-skript')) || await beispiel();
+$('skript').addEventListener('input', () => localStorage.setItem('sicr-skript', $('skript').value));
+$('beispiel').onclick = async () => { $('skript').value = await beispiel(); localStorage.removeItem('sicr-skript'); };
+
+let webR;
+try {
+  const base = new URL('webr/', location.href).href;
+  const { WebR } = await import(base + 'webr.mjs');
+  webR = new WebR({ baseUrl: base, repoUrl: new URL('repo/', location.href).href });
+  await webR.init();
+  $('status').textContent = 'Pakete werden geladen …';
+  await webR.installPackages(['sicr'], { quiet: true });
+  await webR.evalRVoid('suppressPackageStartupMessages(library(sicr)); dir.create("daten", showWarnings = FALSE)');
+  $('status').textContent = 'Bereit.';
+  $('los').disabled = false; $('hochladen').disabled = false;
+} catch (e) {
+  $('status').textContent = 'webR konnte nicht starten.'; $('status').className = 'fehler';
+  log('ERROR ' + e, 'fehler');
+  throw e;
+}
+
+$('hochladen').onchange = async (ev) => {
+  for (const f of ev.target.files) {
+    await webR.FS.writeFile(`${HOME}/daten/${f.name}`, new Uint8Array(await f.arrayBuffer()));
+    const li = document.createElement('li'); li.textContent = 'daten/' + f.name; $('dateien').append(li);
+  }
+  ev.target.value = '';
+};
+
+async function ausfuehren(code) {
+  $('los').disabled = true; $('status').textContent = 'Rechnet …';
+  out.textContent = ''; $('bilder').textContent = ''; $('ergebnisse').textContent = ''; window.__ergebnis = {};
+  const shelter = await new webR.Shelter();
+  let ok = false;
+  try {
+    await webR.FS.writeFile(`${HOME}/.skript.R`, new TextEncoder().encode(code));
+    const t0 = performance.now();
+    // source() mit echo zeigt Befehle und Ausgabe wie in der Konsole; tryCatch behält die Ausgabe bis zum Fehler.
+    const res = await shelter.captureR(`
+      unlink("ergebnis", recursive = TRUE)
+      .c0 <- sicr:::.sicr_engine_stats$cpp
+      .fehler <- tryCatch({ source(".skript.R", echo = TRUE, max.deparse.length = Inf, spaced = FALSE); NULL },
+        error = function(e) conditionMessage(e))
+      list(fehler = .fehler, cpp = sicr:::.sicr_engine_stats$cpp - .c0,
+        dateien = if (dir.exists("ergebnis")) list.files("ergebnis") else character())`,
+      { captureGraphics: { width: 800, height: 500 } });
+    for (const o of res.output) log(o.type === 'stdout' ? o.data : `${o.data}`, o.type === 'stdout' ? '' : 'fehler');
+    for (const img of res.images) {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0); $('bilder').append(c);
+    }
+    const r = await res.result.toJs();
+    const wert = (name) => r.values[r.names.indexOf(name)];
+    const fehler = wert('fehler');
+    const cpp = wert('cpp').values[0];
+    for (const name of wert('dateien').values) {
+      const bytes = await webR.FS.readFile(`${HOME}/ergebnis/${name}`);
+      const a = document.createElement('a'); a.download = name; a.textContent = name;
+      a.href = URL.createObjectURL(new Blob([bytes]));
+      const li = document.createElement('li'); li.append(a); $('ergebnisse').append(li);
+      let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      window.__ergebnis[name] = btoa(s);
+    }
+    const sek = ((performance.now() - t0) / 1000).toFixed(1);
+    if (fehler.type !== 'null') {
+      log('Fehler: ' + fehler.values[0], 'fehler'); $('status').textContent = `Fehler nach ${sek} s.`;
+    } else {
+      ok = true; $('status').textContent = `Fertig in ${sek} s. sicr()-Läufe mit C++-Kern: ${cpp}.`;
+      log(`engine_cpp_calls=${cpp}`);
+    }
+  } catch (e) {
+    log('Fehler: ' + e, 'fehler'); $('status').textContent = 'Fehler.';
+  } finally {
+    await shelter.purge(); $('los').disabled = false;
+  }
+  return ok;
+}
+
+$('los').onclick = () => ausfuehren($('skript').value);
+if (auto) log((await ausfuehren($('skript').value)) ? 'DONE' : 'ERROR');
+</script>
+</body>
+</html>

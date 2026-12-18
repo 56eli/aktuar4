@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+# webR-Version: für das wasm-Paket und die Laufzeit im Offline-Ordner, denn beide müssen zusammenpassen.
+env:
+  WEBR: v0.6.1
+
 jobs:
   wasm:
     runs-on: ubuntu-24.04
@@ -26,7 +30,7 @@ jobs:
         with:
           packages: "."
           repo-path: _site
-          webr-image: ghcr.io/r-wasm/webr:v0.6.1
+          webr-image: ghcr.io/r-wasm/webr:${{ env.WEBR }}
       # Das Quellpaket kommt aus dem Job quelle; hier nur das wasm-Binärpaket weitergeben.
       # Der webR-Container schreibt die Dateien als root, daher sudo.
       - run: sudo rm -rf _site/src
@@ -65,6 +69,54 @@ jobs:
           name: paket-windows-${{ matrix.r }}
           path: _site
 
+  # Offline-Ordner (Issue #7): webR-Laufzeit, wasm-Paket samt Abhängigkeiten, Seite und start.R als Zip.
+  # Getestet mit gesperrtem Netz im Browser und gegen das native Ergebnis (Schwelle 1e-12).
+  offline:
+    needs: wasm
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"hard"'
+      - run: R CMD INSTALL .
+      - uses: actions/download-artifact@v4
+        with:
+          name: paket-wasm
+          path: wasm
+      - name: Ordner bauen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          o=sicr-offline
+          mkdir -p "$o/app"
+          gh release download "$WEBR" --repo r-wasm/webr --pattern "webr-${WEBR#v}.tar.gz" --output webr.tgz
+          tar -xzf webr.tgz -C "$o/app"
+          mv "$o/app/webr-${WEBR#v}" "$o/app/webr"
+          rm -rf "$o"/app/webr/repl.* "$o/app/webr/index.html" "$o/app/webr/assets"
+          find "$o/app/webr" -name '*.map' -delete
+          ver=$(basename wasm/bin/emscripten/contrib/*)
+          Rscript offline/mirror.R "wasm/bin/emscripten/contrib/$ver" "$o/app/repo/bin/emscripten/contrib/$ver" \
+            "https://repo.r-wasm.org/bin/emscripten/contrib/$ver"
+          cp offline/start.R offline/LIESMICH.txt "$o/"
+          cp offline/app/index.html offline/app/beispiel.R "$o/app/"
+      - name: Offline testen
+        run: |
+          npm install --silent --prefix /tmp/pw playwright-core
+          PW_MODULE=/tmp/pw/node_modules/ PW_PAKET=playwright-core PW_CHANNEL=chrome \
+            node offline/test.mjs sicr-offline test-aus
+          Rscript offline/vergleich.R test-aus
+      - name: Zip
+        run: |
+          mkdir -p _site/offline
+          zip -qr _site/offline/sicr-offline.zip sicr-offline
+          ls -l _site/offline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paket-offline
+          path: _site
+
   quelle:
     runs-on: ubuntu-24.04
     steps:
@@ -86,7 +138,7 @@ jobs:
 
   seite:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [wasm, windows, quelle]
+    needs: [wasm, windows, quelle, offline]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -123,7 +175,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, quelle]
+    needs: [windows, quelle, offline]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -137,6 +189,10 @@ jobs:
           pattern: paket-windows-*
           path: _site
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: paket-offline
+          path: _site
       # Beide Windows-Pakete heißen <paket>_<version>.zip; als Release-Datei bekommt jedes seine R-Version angehängt.
       - name: Dateien benennen
         run: |
@@ -146,11 +202,12 @@ jobs:
             ver=$(basename "$(dirname "$z")")
             cp "$z" "dist/$(basename "$z" .zip)_R$ver.zip"
           done
+          cp _site/offline/sicr-offline.zip dist/
       - name: Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "$GITHUB_REF_NAME" \
-            --notes "Nur das R-Paket: Quellpaket (.tar.gz) und Windows-Binärpakete (.zip, je R-Version). Die automatischen „Source code“-Archive enthalten das ganze Repo." \
+            --notes "Nur das R-Paket: Quellpaket (.tar.gz) und Windows-Binärpakete (.zip, je R-Version), sicr-offline.zip (Rechnen im Browser ohne DLL, siehe LIESMICH.txt darin). Die automatischen „Source code“-Archive enthalten das ganze Repo." \
             dist/*
