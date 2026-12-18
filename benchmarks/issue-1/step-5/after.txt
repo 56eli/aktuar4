@@ -1,0 +1,37 @@
+label: after 
+R: R version 4.3.3 (2024-02-29) 
+sicr: 1.1.1 
+
+timings (seconds, elapsed; fixed seed 12345, warm-up before timing):
+sicr_series minimal n=5                          reps=5   batch=1   median=0.650000 min=0.626000 times=0.645000,0.868000,0.626000,0.650000,0.700000
+sicr_series full n=5                             reps=3   batch=1   median=0.805000 min=0.724000 times=0.724000,0.894000,0.805000
+sicr() full example n=5                          reps=3   batch=1   median=0.300000 min=0.297000 times=0.300000,0.297000,0.307000
+sicr() minimal example n=1                       reps=7   batch=1   median=0.046000 min=0.045000 times=0.046000,0.046000,0.046000,0.046000,0.045000,0.045000,0.046000
+generate_xl_indices_per_claim full               reps=10  batch=20  median=0.002100 min=0.002050 times=0.002100,0.002250,0.002100,0.002250,0.002100,0.002200,0.002100,0.002100,0.002100,0.002050
+pool overview sizes data frame                   reps=10  batch=100 median=0.000310 min=0.000300 times=0.000310,0.000310,0.000300,0.000300,0.000310,0.000310,0.000310,0.000310,0.000310,0.000300
+worksheet data matrix full example               reps=10  batch=100 median=0.000430 min=0.000420 times=0.000420,0.000430,0.000430,0.000420,0.000430,0.000430,0.000430,0.000430,0.000430,0.000420
+plot_pools_overview() full example               reps=3   batch=1   median=0.204000 min=0.199000 times=0.199000,0.204000,0.205000
+add_sicr_worksheet() full example                reps=3   batch=1   median=0.317000 min=0.307000 times=0.307000,0.317000,0.415000
+
+Rprof sicr_series full n=3 x2, top 15 by self time:
+                        self.time self.pct total.time total.pct
+".sicr_simulate"             0.32    34.04       0.61     64.89
+"matrix"                     0.18    19.15       0.18     19.15
+"cbind"                      0.12    12.77       0.12     12.77
+".xl_cashflow_internal"      0.05     5.32       0.16     17.02
+"inc2cum"                    0.03     3.19       0.05      5.32
+"rowSums"                    0.03     3.19       0.03      3.19
+"do.call"                    0.02     2.13       0.94    100.00
+"array"                      0.02     2.13       0.02      2.13
+"cumsum"                     0.02     2.13       0.02      2.13
+"roll_out_annuity"           0.02     2.13       0.02      2.13
+"<Anonymous>"                0.01     1.06       0.94    100.00
+"sample_ibnr"                0.01     1.06       0.05      5.32
+"apply_index"                0.01     1.06       0.03      3.19
+"%in%"                       0.01     1.06       0.01      1.06
+"all"                        0.01     1.06       0.01      1.06
+
+Rprof generate_xl_indices_per_claim x30, top 12 by self time:
+                                self.time self.pct total.time total.pct
+"generate_xl_indices_per_claim"      0.15    93.75       0.16    100.00
+"cumsum"                             0.01     6.25       0.01      6.25

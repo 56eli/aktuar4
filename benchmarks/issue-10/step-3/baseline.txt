@@ -1,0 +1,16 @@
+Benchmark: Issue #10, Schritt 3 — sicr_series() nur bei Bedarf detailed_export = TRUE
+label: baseline
+R: R version 4.3.3 (2024-02-29)
+sicr: 1.1.1
+library: /tmp/opencode/aktuar3-issue10-s3-base-lib
+seed: 12345 (vor jedem Zeitblock)
+rounds: 9 (Baseline/After abwechselnd; Reihenfolge je Runde vertauscht)
+prozess: getrennte R-Prozesse je Lauf und Szenario (gleiche Paketversion nicht doppelt ladbar; kein GC-/Heap-Zustand aus vorherigen Szenarien)
+warmup: ein Aufwaerm-Aufruf je Szenario vor der Messung
+batch: sicr_series_full_n5=1, sicr_series_minimal_n5=1, sicr_series_full_n5_detail=1, sicr_series_minimal_n5_detail=1, sicr_series_full_n5_non_detail=1
+raw (Sekunden je Aufruf, Batch herausgerechnet; Rundenreihenfolge):
+sicr_series_full_n5                reps=9  batch=1   median=0.741000 min=0.723000 times=0.729000,0.725000,0.741000,0.730000,0.844000,0.759000,0.723000,0.748000,0.746000
+sicr_series_minimal_n5             reps=9  batch=1   median=0.207000 min=0.204000 times=0.207000,0.209000,0.206000,0.204000,0.220000,0.280000,0.207000,0.205000,0.215000
+sicr_series_full_n5_detail         reps=9  batch=1   median=0.684000 min=0.673000 times=0.718000,0.679000,0.684000,0.674000,0.673000,0.690000,0.682000,0.689000,0.755000
+sicr_series_minimal_n5_detail      reps=9  batch=1   median=0.257000 min=0.250000 times=0.262000,0.252000,0.250000,0.254000,0.252000,0.571000,0.315000,0.261000,0.257000
+sicr_series_full_n5_non_detail     reps=9  batch=1   median=0.799000 min=0.767000 times=0.786000,0.773000,0.796000,1.017000,0.832000,0.767000,0.843000,0.799000,0.835000

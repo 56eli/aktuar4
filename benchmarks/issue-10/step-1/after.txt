@@ -1,0 +1,17 @@
+Benchmark: Issue #10, Schritt 1 — Datenpfad-Basis (claims_data_ok(), pools2matrix())
+label: after
+R: R version 4.3.3 (2024-02-29)
+sicr: 1.1.1
+library: /tmp/opencode/aktuar3-issue10-s1-cand-lib
+seed: 12345 (vor jedem Zeitblock)
+rounds: 9 (Baseline/After abwechselnd; Reihenfolge je Runde vertauscht)
+prozess: getrennte R-Prozesse je Lauf (gleiche Paketversion nicht doppelt ladbar)
+warmup: ein Aufwärm-Aufruf je Szenario vor der Messung
+batch: claims_data_ok_49000=10, claims_data_ok_995=100, pools2matrix_full=20, pools2matrix_minimal=20, prepare_data_full=1, prepare_data_minimal=10
+raw (Sekunden je Aufruf, Batch herausgerechnet; Rundenreihenfolge):
+claims_data_ok_49000     reps=9  batch=10  median=0.006900 min=0.006700 times=0.006900,0.006900,0.007000,0.007100,0.007000,0.006900,0.006900,0.006700,0.007300
+claims_data_ok_995       reps=9  batch=100 median=0.000490 min=0.000480 times=0.000490,0.000520,0.000490,0.000500,0.000490,0.000480,0.000490,0.000490,0.000850
+pools2matrix_full        reps=9  batch=20  median=0.008900 min=0.008650 times=0.008800,0.009100,0.008900,0.009100,0.009050,0.008700,0.008650,0.008850,0.014800
+pools2matrix_minimal     reps=9  batch=20  median=0.001700 min=0.001650 times=0.001650,0.001650,0.001700,0.001700,0.001700,0.001700,0.001650,0.001650,0.001850
+prepare_data_full        reps=9  batch=1   median=0.177000 min=0.168000 times=0.179000,0.173000,0.177000,0.177000,0.172000,0.178000,0.168000,0.172000,0.182000
+prepare_data_minimal     reps=9  batch=10  median=0.058600 min=0.056500 times=0.058700,0.058000,0.059500,0.058600,0.058300,0.059100,0.056500,0.057600,0.062400

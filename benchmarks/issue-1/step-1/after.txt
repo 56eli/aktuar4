@@ -1,0 +1,23 @@
+label: after 
+R: R version 4.3.3 (2024-02-29) 
+sicr: 1.1.1 
+
+timings (seconds, elapsed):
+full                         n=5   progress=FALSE reps=0.942,0.838,0.882,0.986,0.954 median=0.942 min=0.838
+minimal                      n=1   progress=FALSE reps=0.263,0.338,0.334,0.268,0.262,0.261,0.344 median=0.268 min=0.261
+ 1 of 5 (20%) --- remaining time approx. 0,00 secs           2 of 5 (40%) --- remaining time approx. 0,46 secs           3 of 5 (60%) --- remaining time approx. 0,45 secs           4 of 5 (80%) --- remaining time approx. 0,34 secs           5 of 5 (100%) --- remaining time approx. 0,15 secs           1 of 5 (20%) --- remaining time approx. 0,00 secs           2 of 5 (40%) --- remaining time approx. 0,67 secs           3 of 5 (60%) --- remaining time approx. 0,79 secs           4 of 5 (80%) --- remaining time approx. 0,45 secs           5 of 5 (100%) --- remaining time approx. 0,19 secs           1 of 5 (20%) --- remaining time approx. 0,00 secs           2 of 5 (40%) --- remaining time approx. 0,42 secs           3 of 5 (60%) --- remaining time approx. 0,32 secs           4 of 5 (80%) --- remaining time approx. 0,29 secs           5 of 5 (100%) --- remaining time approx. 0,14 secs          full_progress                n=5   progress=TRUE  reps=1.004,1.167,0.878 median=1.004 min=0.878
+
+Rprof full n=10 progress=FALSE, top 12 by self time:
+                            self.time self.pct total.time total.pct
+"<Anonymous>"                    0.58    35.15       1.64     99.39
+"inc2cum"                        0.17    10.30       0.29     17.58
+"sample_next_year"               0.15     9.09       0.16      9.70
+"cumsum"                         0.11     6.67       0.11      6.67
+"array"                          0.10     6.06       0.10      6.06
+"cbind"                          0.08     4.85       0.09      5.45
+"which"                          0.08     4.85       0.08      4.85
+"xl_cashflow"                    0.06     3.64       0.58     35.15
+"pmax"                           0.04     2.42       0.34     20.61
+"rbind"                          0.04     2.42       0.04      2.42
+"sum"                            0.04     2.42       0.04      2.42
+"roll_out_active_annuities"      0.03     1.82       0.04      2.42

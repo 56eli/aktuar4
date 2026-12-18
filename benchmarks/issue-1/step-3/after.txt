@@ -1,0 +1,64 @@
+label: after 
+R: R version 4.3.3 (2024-02-29) 
+sicr: 1.1.1 
+
+timings (seconds, elapsed; fixed seed 12345, warm-up before timing):
+sicr full n=5                    reps=5   median=0.3510 min=0.3270 times=0.3510,0.3570,0.4410,0.3450,0.3270
+sicr full n=10                   reps=3   median=0.5980 min=0.5790 times=0.5790,0.5980,0.6870
+sicr full n=3 detailed           reps=3   median=0.2570 min=0.2540 times=0.2610,0.2540,0.2570
+sicr full no-annuity n=5         reps=3   median=0.2510 min=0.2240 times=0.2510,0.2850,0.2240
+sicr minimal n=1                 reps=7   median=0.0600 min=0.0600 times=0.0600,0.0600,0.0600,0.0600,0.0600,0.0600,0.0600
+xl_cashflow future (reps=20 x)   reps=20  median=0.0190 min=0.0180 times=0.0190,0.0190,0.0190,0.0180,0.0190,0.0190,0.0190,0.0190,0.0200,0.0190,0.0190,0.0210,0.0310,0.0200,0.0240,0.0190,0.0190,0.0190,0.0190,0.0180
+xl_cashflow history (reps=20 x)  reps=20  median=0.0100 min=0.0100 times=0.0110,0.0100,0.0100,0.0100,0.0100,0.0110,0.0100,0.0100,0.0110,0.0110,0.0100,0.0100,0.0110,0.0110,0.0100,0.0110,0.0100,0.0100,0.0110,0.0100
+xl_cashflow total (reps=20 x)    reps=20  median=0.0190 min=0.0190 times=0.0190,0.0200,0.0200,0.0190,0.0190,0.0190,0.0190,0.0190,0.0190,0.0190,0.0190,0.0190,0.0190,0.0190,0.0240,0.0190,0.0200,0.0200,0.0190,0.0200
+
+Rprof full n=10 progress=FALSE, top 15 by self time:
+                        self.time self.pct total.time total.pct
+"<Anonymous>"                0.10    17.24       0.58    100.00
+".xl_cashflow_internal"      0.09    15.52       0.19     32.76
+"matrix"                     0.05     8.62       0.05      8.62
+"sample_next_year"           0.04     6.90       0.11     18.97
+"cumsum"                     0.04     6.90       0.04      6.90
+"sum"                        0.04     6.90       0.04      6.90
+"inc2cum"                    0.03     5.17       0.07     12.07
+"%in%"                       0.02     3.45       0.02      3.45
+"vapply"                     0.02     3.45       0.02      3.45
+"which"                      0.02     3.45       0.02      3.45
+"pmax"                       0.01     1.72       0.08     13.79
+"pmin"                       0.01     1.72       0.04      6.90
+"mapply"                     0.01     1.72       0.03      5.17
+".xl_prepare_state"          0.01     1.72       0.02      3.45
+"apply_index"                0.01     1.72       0.02      3.45
+
+Rprof full n=10 progress=FALSE, top 15 by total time:
+                        total.time total.pct self.time self.pct
+"<Anonymous>"                 0.58    100.00      0.10    17.24
+"do.call"                     0.58    100.00      0.00     0.00
+"run_once"                    0.58    100.00      0.00     0.00
+".xl_cashflow_internal"       0.19     32.76      0.09    15.52
+"sample_next_year"            0.11     18.97      0.04     6.90
+"pmax"                        0.08     13.79      0.01     1.72
+"inc2cum"                     0.07     12.07      0.03     5.17
+"sample_ibnr"                 0.07     12.07      0.00     0.00
+"matrix"                      0.05      8.62      0.05     8.62
+"cumsum"                      0.04      6.90      0.04     6.90
+"sum"                         0.04      6.90      0.04     6.90
+"pmin"                        0.04      6.90      0.01     1.72
+"xl_cashflow"                 0.04      6.90      0.00     0.00
+"mapply"                      0.03      5.17      0.01     1.72
+"tail_factor"                 0.03      5.17      0.00     0.00
+
+Rprof xl_cashflow future x40, top 12 by self time:
+                        self.time self.pct total.time total.pct
+"inc2cum"                    0.26    27.96       0.43     46.24
+".xl_cashflow_internal"      0.20    21.51       0.93    100.00
+"cumsum"                     0.16    17.20       0.16     17.20
+"pmin"                       0.09     9.68       0.09      9.68
+"all"                        0.05     5.38       0.05      5.38
+"is.finite"                  0.04     4.30       0.04      4.30
+"which"                      0.04     4.30       0.04      4.30
+"pmax"                       0.02     2.15       0.55     59.14
+".xl_prepare_state"          0.02     2.15       0.37     39.78
+"matrix"                     0.02     2.15       0.02      2.15
+"eval"                       0.01     1.08       0.01      1.08
+"mostattributes<-"           0.01     1.08       0.01      1.08
