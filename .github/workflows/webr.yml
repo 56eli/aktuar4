@@ -89,6 +89,9 @@ jobs:
     needs: [wasm, windows, quelle]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: pages
       - uses: r-lib/actions/setup-r@v2
       - uses: actions/download-artifact@v4
         with:
@@ -97,6 +100,8 @@ jobs:
           merge-multiple: true
       - name: Paketverzeichnis schreiben
         run: Rscript -e "tools::write_PACKAGES('_site/src/contrib', type = 'source')"
+      # Ohne Startseite zeigt die Wurzel-URL 404, obwohl R die Pakete findet.
+      - run: cp pages/index.html _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
