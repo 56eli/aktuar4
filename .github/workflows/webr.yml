@@ -28,14 +28,15 @@ jobs:
           name: webr-repo
           path: _site
 
-  # main: als CRAN-artiges Paketverzeichnis auf GitHub Pages veröffentlichen.
+  # main: als CRAN-artiges Paketverzeichnis auf GitHub Pages veröffentlichen (auch per Hand, aber nur von main).
   veroeffentlichen:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     uses: r-wasm/actions/.github/workflows/deploy-cran-repo.yml@v3
     with:
       packages: "."
       webr-image: ghcr.io/r-wasm/webr:v0.6.1
     permissions:
+      contents: read
       repository-projects: read
       pages: write
       id-token: write
