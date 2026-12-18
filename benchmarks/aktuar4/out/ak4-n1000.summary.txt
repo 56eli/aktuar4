@@ -1,0 +1,16 @@
+
+ 
+ Gross Best Estimate: 124.307.245,65   (standard error: 0,20%)
+           ...Known claims 105.397.786,04
+                     ...Claims 92.526.982,95
+                     ...Active annuities 8.883.475,48
+                     ...Future annuities 3.987.327,61
+           ...IBNR 18.909.459,61
+ 
+ Reinsurance Best Estimate: 47.391.505,07   (standard error (only XL): 0,80%)
+           ...Known Claims 42.661.831,03
+                     ...XL 9.667.901,96
+                     ...Quota Share 32.993.929,07
+           ...IBNR 4.729.674,04
+                     ...XL 519.920,43
+                     ...Quota Share 4.209.753,62
