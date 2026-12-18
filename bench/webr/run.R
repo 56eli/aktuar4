@@ -28,6 +28,8 @@ unlockBinding("sicr_sim_known_cpp", asNamespace("sicr")); assign("sicr_sim_known
 options(sicr.engine = "cpp"); c0 <- st$cpp
 t <- system.time(a <- run(n))[["elapsed"]]
 cat(sprintf("cpp n=%d %.1f ms/realisation, cpp_calls=%d, kernel %.1f ms/realisation over %d calls\n", n, 1000 * t / n, st$cpp - c0, 1000 * kt$t / n, kt$k))
+# Ohne diese Prüfung wäre ein stiller Rückfall auf R ein bestandener Test.
+if (st$cpp - c0 < 1L || kt$k < 1L) stop("C++-Kern lief nicht: cpp_calls=", st$cpp - c0, ", Kernaufrufe=", kt$k)
 options(sicr.engine = "r")
 t <- system.time(b <- run(n))[["elapsed"]]
 cat(sprintf("r   n=%d %.1f ms/realisation\n", n, 1000 * t / n))
