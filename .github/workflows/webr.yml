@@ -1,0 +1,41 @@
+# Baut das Paket als WebAssembly-Binärpaket für webR, damit /sicr den C++-Kern im Browser laden kann.
+# webR-Version fest auf die von /sicr (0.6.1), weil ein Binärpaket nur zu seiner webR-Version passt.
+name: webR-Paket
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  # PRs: nur bauen und als Artefakt ablegen, zum Testen vor dem Merge.
+  bauen:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      repository-projects: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-wasm/actions/build-rwasm@v3
+        with:
+          packages: "."
+          repo-path: _site
+          webr-image: ghcr.io/r-wasm/webr:v0.6.1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webr-repo
+          path: _site
+
+  # main: als CRAN-artiges Paketverzeichnis auf GitHub Pages veröffentlichen.
+  veroeffentlichen:
+    if: github.event_name != 'pull_request'
+    uses: r-wasm/actions/.github/workflows/deploy-cran-repo.yml@v3
+    with:
+      packages: "."
+      webr-image: ghcr.io/r-wasm/webr:v0.6.1
+    permissions:
+      repository-projects: read
+      pages: write
+      id-token: write
