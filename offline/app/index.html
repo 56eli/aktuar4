@@ -126,6 +126,7 @@ async function ausfuehren(code) {
 }
 
 $('los').onclick = () => ausfuehren($('skript').value);
+window.dbgRun = ausfuehren;
 if (auto) log((await ausfuehren($('skript').value)) ? 'DONE' : 'ERROR');
 </script>
 </body>

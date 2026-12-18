@@ -22,4 +22,11 @@ await step('pools', 'st <- system.time(pools <- generate_pools(extended_claims_d
 await step('lists', 'lcl <- generate_claims_list(ecd, 1989, 2023); hist <- generate_history_per_claim(ecd, "Cl_payment_cal", 1989, 2023); dim(hist)');
 await step('sicr n=2', 'print(system.time(s <- sicr(n = 2, large_claims_list = lcl, first_orig_year = 1989, last_orig_year = 2023, pools = pools, indices = indices_xmpl, history = hist, exposure = exposure_xmpl, years_for_ibnr_pools = 2014:2023, active_annuities = active_annuities_xmpl, age_shift = age_shift_xmpl, mortality = mortality_xmpl, reinsurance = reinsurance_xmpl, seed = 12345, progress = FALSE, summary = FALSE))); sicr:::.sicr_engine_stats$cpp');
 await step('xlsx', 'wb <- openxlsx2::wb_workbook(); wb <- openxlsx2::wb_add_worksheet(wb, "a"); wb <- openxlsx2::wb_add_data(wb, x = data.frame(a = 1)); print(system.time(openxlsx2::wb_save(wb, "/tmp/a.xlsx"))); file.size("/tmp/a.xlsx")');
+const lauf = async (label, code) => { const s0 = Date.now(); const res = await Promise.race([
+  p.evaluate((c) => window.dbgRun(c), code), new Promise((ok) => setTimeout(() => ok('HÄNGT'), 180000))]);
+  console.log('lauf', label, ((Date.now() - s0) / 1000).toFixed(1) + 's', res, '| status:', await p.textContent('#status'), '| out:', (await p.textContent('#out')).slice(-300).replace(/\n/g, ' / ')); };
+await lauf('print', 'print(1)');
+await lauf('fehler', 'stop("absichtlich")');
+await lauf('datei', 'dir.create("ergebnis"); writeLines("a", "ergebnis/a.txt")');
+await lauf('beispiel', await p.evaluate(async () => (await fetch('beispiel.R')).text()));
 await b.close(); r.kill(); process.exit(0);
