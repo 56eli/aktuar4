@@ -1,6 +1,6 @@
 # Rechnet das volle Beispiel einmal mit C++- und einmal mit R-Engine (gleicher Seed) und vergleicht.
 # Läuft im Browser (index.html) und nativ: Rscript bench/webr/run.R
-suppressPackageStartupMessages(library(sicr))
+suppressPackageStartupMessages(library(sicrcpp))
 rc <- c(1, 200001, 400001, 700001, 1400001)
 ecd <- prepare_data(claims_data = claims_data_xmpl, indices = indices_xmpl, threshold = 400000,
   first_orig_year = 1989, last_orig_year = 2023, expected_year_of_growing_large = 3,
@@ -15,16 +15,16 @@ run <- function(n) sicr(n = n, large_claims_list = lcl, first_orig_year = 1989, 
   years_for_ibnr_pools = 2014:2023, active_annuities = active_annuities_xmpl, age_shift = age_shift_xmpl,
   mortality = mortality_xmpl, reinsurance = reinsurance_xmpl, seed = 12345, progress = FALSE, summary = FALSE)
 n <- 200L
-st <- sicr:::.sicr_engine_stats
+st <- sicrcpp:::.sicr_engine_stats
 # Misst die Zeit im C++-Aufruf allein, getrennt von der R-Vor- und Nachbereitung.
 kt <- new.env(); kt$t <- 0; kt$k <- 0
-orig <- get("sicr_sim_known_cpp", asNamespace("sicr"))
+orig <- get("sicr_sim_known_cpp", asNamespace("sicrcpp"))
 wrap <- function(...) {
   t0 <- proc.time()[["elapsed"]]
   on.exit({ kt$t <- kt$t + proc.time()[["elapsed"]] - t0; kt$k <- kt$k + 1 })
   orig(...)
 }
-unlockBinding("sicr_sim_known_cpp", asNamespace("sicr")); assign("sicr_sim_known_cpp", wrap, envir = asNamespace("sicr"))
+unlockBinding("sicr_sim_known_cpp", asNamespace("sicrcpp")); assign("sicr_sim_known_cpp", wrap, envir = asNamespace("sicrcpp"))
 options(sicr.engine = "cpp"); c0 <- st$cpp
 t <- system.time(a <- run(n))[["elapsed"]]
 cat(sprintf("cpp n=%d %.1f ms/realisation, cpp_calls=%d, kernel %.1f ms/realisation over %d calls\n", n, 1000 * t / n, st$cpp - c0, 1000 * kt$t / n, kt$k))

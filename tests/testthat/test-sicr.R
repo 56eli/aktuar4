@@ -511,10 +511,10 @@ test_that("sicr_series requests detailed_export only for detail columns", {
          rm(".sicr_series_detailed_seen", envir = globalenv())
       }
       invisible(capture.output(suppressMessages(
-         try(untrace(sicr:::.sicr_simulate), silent = TRUE))))
+         try(untrace(sicrcpp:::.sicr_simulate), silent = TRUE))))
    }, add = TRUE)
    invisible(capture.output(suppressMessages(
-      trace(sicr:::.sicr_simulate,
+      trace(sicrcpp:::.sicr_simulate,
             tracer = quote({
                target <- get(".sicr_series_detailed_seen",
                              envir = globalenv())
@@ -711,7 +711,7 @@ test_that("plot_pools_overview data matches the 1.1.1 baseline", {
       c("plot_obs_numbers", "plot_stack",
         "plot_reserves_allocation", "plot_numbers_allocation"))
    df_sizes <- plots$plot_obs_numbers$data
-   expect_identical(sicr:::.pools_overview_sizes(pools), df_sizes)
+   expect_identical(sicrcpp:::.pools_overview_sizes(pools), df_sizes)
    expect_identical(plot_text_hash(df_sizes),
                     "d7dcb612c83031af2887b32a40582c4c")
    expect_identical(names(attributes(df_sizes)),
@@ -738,7 +738,7 @@ test_that("data path golden outputs match the 1.1.1 baseline", {
 test_that("aktuar2-derived fast paths and fallbacks match the 1.1.1 baseline", {
    old <- options(sicr.engine = "r")
    on.exit(options(old), add = TRUE)
-   prep_full <- sicr:::.sicr_prepare(
+   prep_full <- sicrcpp:::.sicr_prepare(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,
       last_orig_year = 2023,
@@ -753,7 +753,7 @@ test_that("aktuar2-derived fast paths and fallbacks match the 1.1.1 baseline", {
       reinsurance = reinsurance_xmpl)
    run_prep <- function(prep, n = 1, seed = 12345, detailed = FALSE) {
       set.seed(999)
-      sicr:::.sicr_simulate(prepared = prep, n = n, seed = seed,
+      sicrcpp:::.sicr_simulate(prepared = prep, n = n, seed = seed,
                             progress = FALSE, summary = FALSE,
                             detailed_export = detailed)
    }
@@ -836,7 +836,7 @@ test_that("aktuar2-derived fast paths and fallbacks match the 1.1.1 baseline", {
 
    # Candidate C: prepared without IBNR isolates future-annuity scan.
    no_ibnr_idx <- which(large_claims_list$Dev_year_of_growing_large == 1)
-   prep_no_ibnr <- sicr:::.sicr_prepare(
+   prep_no_ibnr <- sicrcpp:::.sicr_prepare(
       large_claims_list = large_claims_list[no_ibnr_idx, , drop = FALSE],
       first_orig_year = 1989,
       last_orig_year = 2023,
@@ -978,7 +978,7 @@ test_that("sicr Schritt-2-Fallback: NA-Transition_factor fuellt Schicht 6/2 voll
    old <- options(sicr.engine = "r")
    on.exit(options(old), add = TRUE)
    no_ibnr_idx <- which(large_claims_list$Dev_year_of_growing_large == 1)
-   prep_na <- sicr:::.sicr_prepare(
+   prep_na <- sicrcpp:::.sicr_prepare(
       large_claims_list = large_claims_list[no_ibnr_idx, , drop = FALSE],
       first_orig_year = 1989,
       last_orig_year = 2023,
@@ -992,7 +992,7 @@ test_that("sicr Schritt-2-Fallback: NA-Transition_factor fuellt Schicht 6/2 voll
       NA_real_
    prep_na$future_transition_factors[1] <- NA_real_
    set.seed(999)
-   result <- sicr:::.sicr_simulate(prepared = prep_na, n = 1, seed = 12345,
+   result <- sicrcpp:::.sicr_simulate(prepared = prep_na, n = 1, seed = 12345,
                                    progress = FALSE, summary = FALSE,
                                    detailed_export = TRUE)
    expect_identical(golden_hash(result), "577c42784517a9f9e3418ca30cf6a0a8")
@@ -1008,7 +1008,7 @@ test_that("sicr Schritt-2-Fallback: NA-Transition_factor fuellt Schicht 6/2 voll
 test_that("sicr Schritt-2-Fallback: nicht-finite/negative Quota_share exakt", {
    old <- options(sicr.engine = "r")
    on.exit(options(old), add = TRUE)
-   prep_full <- sicr:::.sicr_prepare(
+   prep_full <- sicrcpp:::.sicr_prepare(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,
       last_orig_year = 2023,
@@ -1023,7 +1023,7 @@ test_that("sicr Schritt-2-Fallback: nicht-finite/negative Quota_share exakt", {
       reinsurance = reinsurance_xmpl)
    run_quota <- function(prep) {
       set.seed(999)
-      result <- sicr:::.sicr_simulate(prepared = prep, n = 1, seed = 12345,
+      result <- sicrcpp:::.sicr_simulate(prepared = prep, n = 1, seed = 12345,
                                       progress = FALSE, summary = FALSE,
                                       detailed_export = TRUE)
       list(hash = golden_hash(result), seed = golden_hash(.Random.seed),

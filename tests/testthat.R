@@ -7,6 +7,6 @@
 # * https://testthat.r-lib.org/articles/special-files.html
 
 library(testthat)
-library(sicr)
+library(sicrcpp)
 
-test_check("sicr")
+test_check("sicrcpp")
