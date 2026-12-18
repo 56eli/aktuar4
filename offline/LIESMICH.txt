@@ -13,9 +13,16 @@ Starten
 
 Auf der Seite
 -------------
-- Dateien hochladen: sie liegen danach im Ordner daten/, z. B. read.csv2("daten/schaeden.csv").
-- R-Skript bearbeiten (das Beispiel rechnet die mitgelieferten Beispieldaten) und „Ausführen“ klicken.
-- Was das Skript in den Ordner ergebnis/ schreibt, erscheint unten zum Herunterladen (z. B. die Excel-Datei).
+1. Dateien: Eingabedateien (z. B. CSV oder Excel) auf die Seite ziehen oder auswählen. Sie liegen danach im
+   Ordner daten/, z. B. read.csv2("daten/schaeden.csv"); mit × entfernen Sie eine Datei wieder.
+2. R-Skript: Das Beispiel rechnet die mitgelieferten Beispieldaten. Ändern oder eigenes Skript hineinkopieren;
+   Änderungen bleiben im Browser gespeichert, „Beispiel laden“ holt das Beispiel zurück.
+   „Ausführen“ (oder Strg+Enter) startet die Rechnung.
+3. Ausgabe: wie in der R-Konsole. Während sicr() rechnet, zeigt ein Balken den Fortschritt (progress = TRUE).
+   Am Ende steht die Laufzeit, z. B. „Fertig in 0:03.612“ (Minuten:Sekunden.Millisekunden). Bei einem Fehler
+   steht dort die Zeile des Skripts, und sie ist im Skript rot markiert.
+4. Ergebnisse: Was das Skript in den Ordner ergebnis/ schreibt, erscheint hier zum Herunterladen (z. B. die
+   Excel-Datei); „Alle herunterladen“ gibt alles als eine Zip-Datei.
 
 Gut zu wissen
 -------------

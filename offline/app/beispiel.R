@@ -19,7 +19,7 @@ sim_result <- sicr(n = 100, large_claims_list = large_claims_list, first_orig_ye
   last_orig_year = last_orig_year, pools = pools, indices = indices_xmpl, history = history,
   exposure = exposure_xmpl, years_for_ibnr_pools = 2014:2023, active_annuities = active_annuities_xmpl,
   age_shift = age_shift_xmpl, mortality = mortality_xmpl, reinsurance = reinsurance_xmpl, seed = 12345,
-  progress = FALSE, summary = FALSE)
+  progress = TRUE, summary = FALSE)
 
 large <- aggregate_large_claims_results(sim_result = sim_result, large_claims_list = large_claims_list,
   large_extended_claims_data = extended_claims_data, history = history, reinsurance = reinsurance_xmpl,
