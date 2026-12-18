@@ -81,11 +81,11 @@ some areas for better applicability under Solvency II.
 
 ## Installation
 
-You can install the package via the Github repository:
+This version is the package `sicrcpp` (see „Installation“ above); the original `sicr` is at
+[dskowasch/sicr](https://github.com/dskowasch/sicr).
 
 ```s
-# install.package("remotes") # In case you have not installed it.
-remotes::install_github("dskowasch/sicr", dependencies = TRUE)
+install.packages("sicrcpp", repos = c("https://56eli.github.io/aktuar4", getOption("repos")))
 ```
 
 ## Get started
