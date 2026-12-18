@@ -63,7 +63,10 @@ Only necessary if reinsurance shall be considered.}
 
 \item{seed}{Default: 12345. Setting a seed makes the simulation reproducible.}
 
-\item{progress}{Default: TRUE. Set to FALSE if no progress bar shall be shown during simulation.}
+\item{progress}{Default: TRUE. Set to FALSE if no progress bar shall be shown during simulation.
+If \code{options(sicr.progress_hook = function(done, n) ...)} is set, the hook is also called at each progress
+update, for front ends that cannot show the console bar (e.g. a browser page, which receives output only
+line by line).}
 
 \item{summary}{Default: TRUE. Set to FALSE if no summary shall be shown after the simulation.}
 

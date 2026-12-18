@@ -101,7 +101,7 @@ jobs:
       - name: Paketverzeichnis schreiben
         run: Rscript -e "tools::write_PACKAGES('_site/src/contrib', type = 'source')"
       # Ohne Startseite zeigt die Wurzel-URL 404, obwohl R die Pakete findet.
-      - run: cp pages/index.html _site/
+      - run: cp pages/*.html _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
