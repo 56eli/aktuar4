@@ -1,0 +1,17 @@
+Benchmark: Issue #10, Schritt 4 — Basis-R-Schnellpfade fuer filter_large_claims() und attach_future_annuities()
+label: baseline
+R: R version 4.3.3 (2024-02-29)
+sicr: 1.1.1
+library: /tmp/opencode/aktuar3-issue10-s4-base-lib
+seed: 12345 (vor jedem Zeitblock)
+rounds: 9 (Baseline/After abwechselnd; Reihenfolge je Runde und Szenario vertauscht)
+prozess: getrennte R-Prozesse je Lauf und Szenario (gleiche Paketversion nicht doppelt ladbar; kein GC-/Heap-Zustand aus vorherigen Szenarien)
+warmup: ein Aufwaerm-Aufruf je Szenario vor der Messung
+batch: prepare_data_full=1, prepare_data_minimal=10, filter_large_claims_full=5, filter_large_claims_minimal=20, attach_future_annuities_full=10, attach_future_annuities_minimal=20
+raw (Sekunden je Aufruf, Batch herausgerechnet; Rundenreihenfolge):
+prepare_data_full                  reps=9  batch=1   median=0.183000 min=0.176000 times=0.186000,0.181000,0.187000,0.176000,0.182000,0.189000,0.183000,0.210000,0.178000
+prepare_data_minimal               reps=9  batch=10  median=0.060600 min=0.059400 times=0.060800,0.061100,0.059900,0.074400,0.060600,0.059500,0.060200,0.062900,0.059400
+filter_large_claims_full           reps=9  batch=5   median=0.060200 min=0.058000 times=0.062800,0.059000,0.058000,0.060200,0.075800,0.067400,0.059600,0.060200,0.058600
+filter_large_claims_minimal        reps=9  batch=20  median=0.019450 min=0.017950 times=0.021400,0.022550,0.021400,0.018350,0.018600,0.018550,0.022350,0.017950,0.019450
+attach_future_annuities_full       reps=9  batch=10  median=0.041300 min=0.037300 times=0.039000,0.146700,0.039100,0.042700,0.041300,0.039800,0.046700,0.049700,0.037300
+attach_future_annuities_minimal    reps=9  batch=20  median=0.025350 min=0.022600 times=0.023000,0.025350,0.022600,0.055150,0.026200,0.024600,0.023100,0.035000,0.026100

@@ -1,0 +1,5 @@
+Referenz: compare-final.tsv (82 Szenarien)
+compare-legacy.tsv: ABWEICHEND (Szenarien reference=82 candidate=82, Unterschiede=2, fehlend=0, zusaetzlich=0)
+  generate_annuity_probabilities_warning_low [warning_call_hash]: reference=119945ee2fb1f60fe3089b8b224b2ea1 candidate=e5cbc17db66df477c403969a33cebd87
+  xl_cashflow_warning_invalid_output [warning_call_hash]: reference=f4f053ffda3a995c4d0ab32876786b42 candidate=adce24cabbbaf4181d548644c4c2948c
+compare-baseline.tsv: IDENTISCH (Szenarien reference=82 candidate=82, Unterschiede=0, fehlend=0, zusaetzlich=0)

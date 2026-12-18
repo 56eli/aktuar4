@@ -1,0 +1,20 @@
+Benchmark: Issue #10, Schritt 2 — Simulationskern .sicr_simulate()
+label: baseline
+R: R version 4.3.3 (2024-02-29)
+sicr: 1.1.1
+library: /tmp/opencode/aktuar3-issue10-s2-base-lib
+seed: 12345 (vor jedem Zeitblock)
+rounds: 9 (Baseline/After abwechselnd; Reihenfolge je Runde vertauscht)
+prozess: getrennte R-Prozesse je Lauf (gleiche Paketversion nicht doppelt ladbar)
+warmup: ein Aufwaerm-Aufruf je Szenario vor der Messung
+batch: sicr_full_n5=1, sicr_minimal_n1=10, sicr_noann_n5=1, sicr_full_n1_detailed=2, sicr_full_n1=3, sicr_minimal_n5=2, sicr_noann_n1=5, sicr_series_full_n5=1, sicr_series_minimal_n5=1
+raw (Sekunden je Aufruf, Batch herausgerechnet; Rundenreihenfolge):
+sicr_full_n5               reps=9  batch=1   median=0.295000 min=0.286000 times=0.463000,0.286000,0.288000,0.293000,0.336000,0.296000,0.332000,0.287000,0.295000
+sicr_minimal_n1            reps=9  batch=10  median=0.067400 min=0.063700 times=0.077400,0.063700,0.066800,0.067800,0.086700,0.121300,0.067400,0.065900,0.064700
+sicr_noann_n5              reps=9  batch=1   median=0.227000 min=0.218000 times=0.218000,0.221000,0.230000,0.220000,0.315000,0.411000,0.229000,0.227000,0.224000
+sicr_full_n1_detailed      reps=9  batch=2   median=0.122500 min=0.117500 times=0.121000,0.117500,0.122500,0.130000,0.173000,0.128000,0.127000,0.119500,0.119000
+sicr_full_n1               reps=9  batch=3   median=0.105000 min=0.098333 times=0.135000,0.100333,0.112333,0.115667,0.104333,0.105000,0.110000,0.098333,0.101000
+sicr_minimal_n5            reps=9  batch=2   median=0.105000 min=0.100500 times=0.103000,0.102500,0.105000,0.240500,0.103500,0.112000,0.111000,0.100500,0.123500
+sicr_noann_n1              reps=9  batch=5   median=0.130800 min=0.125200 times=0.130000,0.125200,0.191600,0.128400,0.269000,0.287600,0.180200,0.129400,0.130800
+sicr_series_full_n5        reps=9  batch=1   median=0.773000 min=0.702000 times=0.753000,0.724000,0.773000,0.758000,0.884000,0.810000,0.975000,0.807000,0.702000
+sicr_series_minimal_n5     reps=9  batch=1   median=0.569000 min=0.533000 times=0.628000,0.611000,0.557000,0.632000,0.569000,0.559000,0.533000,0.551000,0.626000

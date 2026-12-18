@@ -1,0 +1,50 @@
+Benchmark: Issue #10, Schritt 5 — Abschluss-Gesamtbenchmark (Legacy 1.1.1, 45ac75f, Abschlussstand)
+label: legacy
+R: R version 4.3.3 (2024-02-29)
+sicr: 1.1.1
+library: /tmp/opencode/aktuar3-issue10-s5-legacy-lib
+seeds: 12345 (Standard) bzw. 42 (Szenarien mit _seed42); vor jedem Zeitblock gesetzt
+rounds: 9 (Labels rotierend, Szenario-Reihenfolge je Runde rotiert)
+prozess: getrennter R-Prozess je Label und Runde; alle Szenarien eines Laufs im selben Prozess mit Warmlauf und gc() vor jeder Messung
+warmup: ein Aufwaerm-Aufruf je Szenario vor der Messung
+batch: sicr_full_n5=1, sicr_full_n1=3, sicr_full_n1_detailed=2, sicr_full_n5_detailed_seed42=1, sicr_minimal_n1=10, sicr_minimal_n5=2, sicr_minimal_n1_seed42=10, sicr_noann_n5=1, sicr_noann_n1_detailed_seed42=5, sicr_series_full_n5=1, sicr_series_minimal_n5=1, sicr_series_full_n5_detail=1, sicr_series_minimal_n5_seed42=1, prepare_data_full=1, prepare_data_minimal=10, generate_pools_full=10, generate_pools_minimal=10, generate_history_per_claim_full=20, generate_history_per_claim_minimal=100, pools2matrix_full=20, pools2matrix_minimal=20, prepare_ibnr_full=20, prepare_ibnr_minimal=20, claims_data_ok_49000=10, claims_data_ok_995=100, filter_large_claims_full=5, filter_large_claims_minimal=20, attach_future_annuities_full=10, attach_future_annuities_minimal=20, generate_annuity_payments_active=20, generate_annuity_payments_pool_future=20, generate_annuity_probabilities=20, roll_out_annuity_random=50, roll_out_annuity_end=50, roll_out_active_annuities=20, generate_annuities_prediction=20, generate_xl_indices_per_claim=10, xl_cashflow_future=5, xl_cashflow_total=5
+raw (Sekunden je Aufruf, Batch herausgerechnet; Rundenreihenfolge):
+sicr_full_n5                           reps=9  batch=1   median=1.105000 min=1.026000 times=1.641000,1.040000,1.105000,1.149000,1.026000,1.068000,1.472000,1.130000,1.075000
+sicr_full_n1                           reps=9  batch=3   median=0.377000 min=0.333667 times=0.645667,0.399333,0.378667,0.333667,0.395333,0.372333,0.372667,0.368000,0.377000
+sicr_full_n1_detailed                  reps=9  batch=2   median=0.349000 min=0.323500 times=0.425000,0.364500,0.347000,0.323500,0.346000,0.343000,0.383500,0.381500,0.349000
+sicr_full_n5_detailed_seed42           reps=9  batch=1   median=1.075000 min=0.950000 times=1.045000,1.103000,0.992000,1.071000,1.170000,1.144000,1.104000,1.075000,0.950000
+sicr_minimal_n1                        reps=9  batch=10  median=0.238000 min=0.215700 times=0.253900,0.225300,0.224900,0.230900,0.215700,0.238000,0.256500,0.270000,0.503000
+sicr_minimal_n5                        reps=9  batch=2   median=0.429500 min=0.416500 times=0.638500,0.420500,0.416500,0.427000,0.427500,0.429500,0.489500,0.564000,1.139500
+sicr_minimal_n1_seed42                 reps=9  batch=10  median=0.259900 min=0.189700 times=0.403100,0.264400,0.189700,0.275600,0.236300,0.236500,0.259900,0.218500,0.341200
+sicr_noann_n5                          reps=9  batch=1   median=0.893000 min=0.774000 times=2.202000,0.893000,0.893000,0.881000,0.906000,0.892000,0.821000,0.774000,1.512000
+sicr_noann_n1_detailed_seed42          reps=9  batch=5   median=0.297600 min=0.270200 times=0.633400,0.278800,0.306600,0.330600,0.286600,0.297600,0.397800,0.287000,0.270200
+sicr_series_full_n5                    reps=9  batch=1   median=1.761000 min=1.656000 times=3.265000,1.773000,1.710000,1.699000,1.761000,1.969000,1.801000,1.734000,1.656000
+sicr_series_minimal_n5                 reps=9  batch=1   median=1.259000 min=0.872000 times=2.203000,1.183000,0.872000,1.512000,1.519000,1.291000,1.259000,1.244000,1.258000
+sicr_series_full_n5_detail             reps=9  batch=1   median=2.018000 min=1.881000 times=3.665000,1.893000,1.890000,2.160000,2.018000,2.224000,1.881000,2.071000,1.882000
+sicr_series_minimal_n5_seed42          reps=9  batch=1   median=1.261000 min=1.125000 times=4.330000,1.125000,1.202000,1.261000,1.780000,1.206000,1.445000,1.186000,1.600000
+prepare_data_full                      reps=9  batch=1   median=0.342000 min=0.325000 times=1.310000,0.325000,0.378000,0.335000,0.339000,0.342000,0.350000,0.333000,0.576000
+prepare_data_minimal                   reps=9  batch=10  median=0.104800 min=0.097300 times=0.257400,0.097300,0.103600,0.103200,0.105200,0.105200,0.104800,0.102500,0.131300
+generate_pools_full                    reps=9  batch=10  median=0.092600 min=0.087200 times=0.240900,0.122900,0.087200,0.089500,0.087800,0.089600,0.100200,0.101500,0.092600
+generate_pools_minimal                 reps=9  batch=10  median=0.021000 min=0.020500 times=0.046500,0.023100,0.020500,0.020900,0.020800,0.021000,0.022200,0.020500,0.021300
+generate_history_per_claim_full        reps=9  batch=20  median=0.040450 min=0.038250 times=0.064550,0.038250,0.038750,0.040350,0.040350,0.041600,0.040450,0.045400,0.041250
+generate_history_per_claim_minimal     reps=9  batch=100 median=0.001960 min=0.001920 times=0.004120,0.001920,0.001940,0.002000,0.001960,0.001940,0.003020,0.001960,0.001970
+pools2matrix_full                      reps=9  batch=20  median=0.014300 min=0.011400 times=0.063000,0.014300,0.013450,0.014700,0.013500,0.013850,0.018800,0.016000,0.011400
+pools2matrix_minimal                   reps=9  batch=20  median=0.010050 min=0.009750 times=0.010150,0.010200,0.009750,0.009900,0.010050,0.010050,0.010250,0.009750,0.010050
+prepare_ibnr_full                      reps=9  batch=20  median=0.017050 min=0.016600 times=0.017050,0.017000,0.017100,0.016600,0.018050,0.017200,0.020200,0.016600,0.016700
+prepare_ibnr_minimal                   reps=9  batch=20  median=0.016200 min=0.015400 times=0.016050,0.015750,0.016750,0.015900,0.016200,0.016250,0.019450,0.015400,0.018400
+claims_data_ok_49000                   reps=9  batch=10  median=0.057700 min=0.054700 times=0.060800,0.056400,0.067900,0.070500,0.057700,0.057500,0.067700,0.054700,0.055400
+claims_data_ok_995                     reps=9  batch=100 median=0.001490 min=0.001400 times=0.001540,0.001400,0.001460,0.001510,0.001430,0.002260,0.001560,0.001410,0.001490
+filter_large_claims_full               reps=9  batch=5   median=0.041800 min=0.036400 times=0.043000,0.041800,0.041600,0.056600,0.043000,0.042600,0.040400,0.039000,0.036400
+filter_large_claims_minimal            reps=9  batch=20  median=0.018850 min=0.017400 times=0.019500,0.017700,0.018150,0.017800,0.022800,0.018850,0.019600,0.017400,0.019200
+attach_future_annuities_full           reps=9  batch=10  median=0.034500 min=0.033600 times=0.034700,0.033600,0.034300,0.033600,0.036300,0.034800,0.035200,0.033900,0.034500
+attach_future_annuities_minimal        reps=9  batch=20  median=0.023450 min=0.021700 times=0.024050,0.023000,0.023750,0.022400,0.023900,0.023450,0.030500,0.021700,0.022700
+generate_annuity_payments_active       reps=9  batch=20  median=0.002000 min=0.001950 times=0.002050,0.002000,0.002000,0.002000,0.002050,0.001950,0.004300,0.002000,0.001950
+generate_annuity_payments_pool_future  reps=9  batch=20  median=0.001450 min=0.001400 times=0.001550,0.001450,0.001450,0.001500,0.001450,0.001450,0.001500,0.001450,0.001400
+generate_annuity_probabilities         reps=9  batch=20  median=0.006000 min=0.005900 times=0.006200,0.005900,0.005900,0.007000,0.006100,0.006000,0.006150,0.005900,0.005950
+roll_out_annuity_random                reps=9  batch=50  median=0.000260 min=0.000240 times=0.000280,0.000240,0.000240,0.000260,0.000260,0.000260,0.000260,0.000240,0.000240
+roll_out_annuity_end                   reps=9  batch=50  median=0.000020 min=0.000020 times=0.000020,0.000020,0.000040,0.000020,0.000040,0.000020,0.000040,0.000020,0.000040
+roll_out_active_annuities              reps=9  batch=20  median=0.001150 min=0.001150 times=0.001150,0.001150,0.001200,0.001150,0.001150,0.001150,0.001350,0.001150,0.001150
+generate_annuities_prediction          reps=9  batch=20  median=0.002100 min=0.002050 times=0.002100,0.002100,0.002050,0.002200,0.002050,0.002300,0.002200,0.002050,0.002100
+generate_xl_indices_per_claim          reps=9  batch=10  median=0.003300 min=0.003200 times=0.003300,0.003200,0.003200,0.005400,0.003300,0.003300,0.003300,0.003200,0.003200
+xl_cashflow_future                     reps=9  batch=5   median=0.047000 min=0.044200 times=0.052400,0.048400,0.046400,0.045400,0.051600,0.047000,0.074400,0.046800,0.044200
+xl_cashflow_total                      reps=9  batch=5   median=0.048800 min=0.044600 times=0.065400,0.048800,0.046800,0.044600,0.051200,0.048400,0.061600,0.048200,0.052200

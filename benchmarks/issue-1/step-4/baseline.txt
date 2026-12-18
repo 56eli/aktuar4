@@ -1,0 +1,61 @@
+label: baseline 
+R: R version 4.3.3 (2024-02-29) 
+sicr: 1.1.1 
+
+timings (seconds, elapsed; fixed seed 12345, warm-up before timing):
+generate_annuity_payments 10400 annuities    reps=10  batch=1   median=0.067000 min=0.066000 times=0.067000,0.067000,0.067000,0.067000,0.066000,0.067000,0.068000,0.068000,0.067000,0.068000
+generate_annuity_probabilities 10400         reps=5   batch=1   median=0.570000 min=0.502000 times=0.729000,1.068000,0.570000,0.502000,0.514000
+prepare_ibnr full                            reps=10  batch=5   median=0.016000 min=0.015800 times=0.016600,0.015800,0.016800,0.016200,0.015800,0.017000,0.015800,0.016000,0.016000,0.015800
+get_additive_ibnr_model full                 reps=10  batch=50  median=0.003690 min=0.003620 times=0.003680,0.003700,0.003620,0.003700,0.003620,0.003720,0.003640,0.003720,0.003700,0.003660
+round_expected_ibnr_numbers full             reps=10  batch=100 median=0.001045 min=0.001010 times=0.001050,0.001020,0.001050,0.001010,0.001050,0.001010,0.001040,0.001010,0.001050,0.001070
+ibnr_transform2dataframe full                reps=10  batch=20  median=0.010075 min=0.009850 times=0.010450,0.010150,0.009900,0.010700,0.010050,0.010100,0.009850,0.010100,0.009900,0.010050
+generate_ibnr_pools full                     reps=10  batch=100 median=0.000745 min=0.000730 times=0.000830,0.000820,0.000760,0.000790,0.000760,0.000730,0.000730,0.000730,0.000730,0.000730
+compute_special_claims minimal 3 claims      reps=10  batch=1   median=0.023000 min=0.023000 times=0.024000,0.024000,0.023000,0.023000,0.023000,0.023000,0.024000,0.023000,0.024000,0.023000
+compute_special_claims full 20 claims        reps=10  batch=1   median=0.085000 min=0.084000 times=0.086000,0.085000,0.085000,0.086000,0.085000,0.087000,0.085000,0.085000,0.084000,0.086000
+sicr full n=5                                reps=3   batch=1   median=0.357000 min=0.341000 times=0.363000,0.357000,0.341000
+sicr minimal n=1                             reps=7   batch=1   median=0.061000 min=0.060000 times=0.063000,0.060000,0.061000,0.060000,0.061000,0.060000,0.069000
+
+Rprof generate_annuity_probabilities x5, top 12 by self time:
+               self.time self.pct total.time total.pct
+"<Anonymous>"       0.98    35.90       2.44     89.38
+"%in%"              0.32    11.72       0.32     11.72
+"$"                 0.25     9.16       0.25      9.16
+"cumprod"           0.23     8.42       0.23      8.42
+"eval"              0.22     8.06       0.68     24.91
+"mapply"            0.14     5.13       2.64     96.70
+"with"              0.12     4.40       0.85     31.14
+"=="                0.08     2.93       0.08      2.93
+"min"               0.07     2.56       0.07      2.56
+"t.default"         0.06     2.20       0.06      2.20
+"with.default"      0.05     1.83       0.73     26.74
+"&"                 0.04     1.47       0.04      1.47
+
+Rprof prepare_ibnr x100, top 12 by self time:
+                              self.time self.pct total.time total.pct
+"round_expected_ibnr_numbers"      0.14     7.78       0.61     33.89
+"[.data.frame"                     0.09     5.00       0.35     19.44
+"[[.data.frame"                    0.09     5.00       0.22     12.22
+"%in%"                             0.09     5.00       0.16      8.89
+"<Anonymous>"                      0.07     3.89       0.19     10.56
+"as.integer"                       0.06     3.33       0.06      3.33
+".Call"                            0.05     2.78       0.21     11.67
+"sys.call"                         0.05     2.78       0.05      2.78
+"eval"                             0.04     2.22       0.16      8.89
+"length"                           0.04     2.22       0.04      2.22
+"mutate_cols"                      0.03     1.67       0.55     30.56
+"NROW"                             0.03     1.67       0.38     21.11
+
+Rprof compute_special_claims full 20 claims x5, top 12 by self time:
+                                self.time self.pct total.time total.pct
+"generate_xl_indices_per_claim"      0.06    12.77       0.20     42.55
+"lapply"                             0.03     6.38       0.04      8.51
+"<Anonymous>"                        0.02     4.26       0.47    100.00
+"[.data.frame"                       0.02     4.26       0.11     23.40
+"%in%"                               0.02     4.26       0.04      8.51
+"which"                              0.02     4.26       0.04      8.51
+"as.list.default"                    0.02     4.26       0.02      4.26
+"cumprod"                            0.02     4.26       0.02      4.26
+"factor"                             0.02     4.26       0.02      4.26
+"ifelse"                             0.02     4.26       0.02      4.26
+"order"                              0.02     4.26       0.02      4.26
+"["                                  0.01     2.13       0.12     25.53
