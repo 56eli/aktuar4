@@ -1,0 +1,44 @@
+// node offline/test.mjs <ordner sicrcpp-offline> <ausgabeordner>
+// Startet <ordner>/start.R mit Rscript, öffnet die Seite mit ?auto=1 in Chromium, bricht jede Anfrage ab, die
+// nicht an 127.0.0.1 geht (= offline), wartet auf DONE/ERROR und legt die Ergebnisdateien im Ausgabeordner ab.
+// Exit 1, wenn die Seite nicht mit DONE endet, der C++-Kern nicht lief oder eine Anfrage nach außen ging.
+// PW_MODULE: Ordner mit node_modules (Standard: global), PW_PAKET: playwright oder playwright-core,
+// PW_CHANNEL: z. B. chrome (Browser des CI-Rechners).
+import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
+import { createRequire } from 'node:module';
+const [ordner, ausgabe] = process.argv.slice(2).map((p) => path.resolve(p));
+const { chromium } = createRequire(process.env.PW_MODULE || '/usr/local/lib/node_modules/')(process.env.PW_PAKET || 'playwright');
+const r = spawn('Rscript', [path.join(ordner, 'start.R'), '--kein-browser'], { stdio: ['ignore', 'pipe', 'inherit'] });
+const url = await new Promise((ok, nein) => {
+  let puffer = '';
+  r.stdout.on('data', (d) => { puffer += d; const m = puffer.match(/http:\/\/127\.0\.0\.1:\d+\/\S+/); if (m) ok(m[0]); });
+  r.on('exit', (c) => nein(new Error('start.R endete mit ' + c)));
+});
+let ok = false;
+const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
+try {
+  const p = await b.newPage(); const aussen = [];
+  await p.route('**/*', (q) => { const u = new URL(q.request().url()); if (u.hostname === '127.0.0.1') return q.continue(); aussen.push(u.href); return q.abort(); });
+  p.on('console', (m) => console.log('konsole:', m.text()));
+  p.on('pageerror', (e) => console.log('seitenfehler:', e.message));
+  p.on('requestfailed', (q) => console.log('anfrage fehlgeschlagen:', q.url(), q.failure()?.errorText));
+  const t0 = Date.now();
+  await p.goto(url + '?auto=1');
+  try {
+    await p.waitForFunction(() => /\n(DONE|ERROR)\n$/.test(document.getElementById('out').textContent), null, { timeout: 900000 });
+  } catch (e) {
+    console.log('ZEITÜBERSCHREITUNG; status:', await p.textContent('#status'), '\nausgabe:', await p.textContent('#out'));
+    throw e;
+  }
+  const text = await p.textContent('#out');
+  fs.mkdirSync(ausgabe, { recursive: true }); fs.writeFileSync(path.join(ausgabe, 'ausgabe.txt'), text);
+  // Bei Erfolg reicht das Ende; bei einem Fehler die ganze Ausgabe, damit der auslösende Befehl sichtbar ist.
+  console.log(/\nDONE\n$/.test(text) ? text.split('\n').slice(-25).join('\n') : text);
+  console.log('status:', await p.textContent('#status'), `(${((Date.now() - t0) / 1000).toFixed(1)} s ab Seitenaufruf)`);
+  const cpp = Number((text.match(/engine_cpp_calls=(\d+)/) || [])[1] || 0);
+  const dateien = await p.evaluate(() => window.__ergebnis);
+  for (const [n, b64] of Object.entries(dateien)) fs.writeFileSync(path.join(ausgabe, n), Buffer.from(b64, 'base64'));
+  console.log('ergebnis:', Object.keys(dateien).join(', '), '| anfragen nach außen:', aussen.length, aussen.slice(0, 3));
+  ok = /\nDONE\n$/.test(text) && cpp > 0 && aussen.length === 0 && 'sim_result.rds' in dateien;
+} finally { await b.close(); r.kill(); }
+process.exit(ok ? 0 : 1);

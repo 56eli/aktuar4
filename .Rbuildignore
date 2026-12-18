@@ -13,3 +13,4 @@
 ^\.github$
 ^bench$
 ^pages$
+^offline$
