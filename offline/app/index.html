@@ -87,7 +87,7 @@ async function ausfuehren(code) {
     const t0 = performance.now();
     // source() mit echo zeigt Befehle und Ausgabe wie in der Konsole; tryCatch behält die Ausgabe bis zum Fehler.
     const res = await shelter.captureR(`
-      unlink("ergebnis", recursive = TRUE)
+      unlink("ergebnis", recursive = TRUE); dir.create("ergebnis")
       .c0 <- sicr:::.sicr_engine_stats$cpp
       .fehler <- tryCatch({ source(".skript.R", echo = TRUE, max.deparse.length = Inf, spaced = FALSE); NULL },
         error = function(e) conditionMessage(e))

@@ -22,8 +22,9 @@ local({
   ausliefern <- function(path, query, body, headers) {
     rel <- utils::URLdecode(sub("^/custom/sicr/?", "", path))
     if (!nzchar(rel)) rel <- "index.html"
-    f <- file.path(app, rel)
-    if (grepl("(^|/)\\.\\.(/|$)", rel) || !file.exists(f) || dir.exists(f)) {
+    # Nur Dateien unter app/ ausliefern: Backslash wie Slash behandeln (Windows), Pfad auflösen, dann prüfen.
+    f <- normalizePath(file.path(app, gsub("\\\\", "/", rel)), winslash = "/", mustWork = FALSE)
+    if (!startsWith(f, paste0(app, "/")) || !file.exists(f) || dir.exists(f)) {
       return(list(payload = "nicht gefunden", "content-type" = "text/plain", headers = NULL, 404L))
     }
     ext <- tools::file_ext(f)
