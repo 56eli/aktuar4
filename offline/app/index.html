@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>sicrcpp offline</title>
+<!-- Rechnet sicrcpp mit dem C++-Kern als WebAssembly in webR, ganz im Browser. Alle Dateien kommen aus diesem
+     Ordner (webr/, repo/, cm/), ausgeliefert von start.R über R's eingebauten Hilfe-Server; kein Netz nötig.
+     ?auto=1 führt beispiel.R sofort aus und schreibt am Ende DONE oder ERROR (für den Test).
+     cm/ ist CodeMirror 5 (Editor); fehlt es, bleibt das Skript ein einfaches Textfeld. -->
+<link rel="stylesheet" href="cm/codemirror.css">
+<script src="cm/codemirror.js"></script>
+<script src="cm/r.js"></script>
+<script src="cm/matchbrackets.js"></script>
+<style>
+  :root {
+    --hg: #f4f5f7; --karte: #fff; --text: #1d232b; --leise: #5f6b7a; --rand: #dfe3e8; --code: #f7f8fa;
+    --akzent: #1f6feb; --akzent-text: #fff; --ok: #1a7f37; --fehler: #c62828; --meldung: #9a6700;
+    --fehler-hg: #fdecea; --schatten: 0 1px 2px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --hg: #0f1318; --karte: #171c23; --text: #e3e7ec; --leise: #96a1ae; --rand: #2a313b; --code: #11161c;
+      --akzent: #4c8dff; --akzent-text: #fff; --ok: #4ac26b; --fehler: #ff7b72; --meldung: #d29922;
+      --fehler-hg: #3b1d1d; --schatten: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--hg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 1rem; padding: .7rem 1.5rem;
+    background: var(--karte); border-bottom: 1px solid var(--rand); }
+  .marke { font-weight: 700; font-size: 1.15rem; letter-spacing: -.01em; }
+  .marke span { font-weight: 400; color: var(--leise); }
+  #status { margin-left: auto; padding: .2rem .75rem; border-radius: 999px; font-size: .85rem; background: var(--code);
+    border: 1px solid var(--rand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
+  #status.ok { color: var(--ok); border-color: currentColor; }
+  #status.fehler { color: var(--fehler); border-color: currentColor; }
+  #status.laeuft { color: var(--akzent); border-color: currentColor; }
+  .balken { height: 4px; background: var(--rand); border-radius: 2px; overflow: hidden; }
+  .balken > div { height: 100%; width: 0; background: var(--akzent); transition: width .2s; }
+  .balken.wartet > div { background: linear-gradient(90deg, var(--akzent) 0 40%, #8ab4ff 50%, var(--akzent) 60% 100%);
+    background-size: 200% 100%; animation: glanz 1.2s linear infinite; }
+  @keyframes glanz { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  #startbalken { border-radius: 0; }
+  main { display: grid; gap: 1rem; padding: 1rem 1.5rem 2rem; max-width: 96rem; margin: 0 auto;
+    grid-template-areas: "dateien" "skript" "ausgabe" "ergebnisse"; }
+  @media (min-width: 1100px) {
+    main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start;
+      grid-template-areas: "dateien ausgabe" "skript ausgabe" "skript ergebnisse"; }
+  }
+  .karte { background: var(--karte); border: 1px solid var(--rand); border-radius: 10px; padding: 1rem 1.1rem;
+    box-shadow: var(--schatten); min-width: 0; }
+  .karte h2 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .75rem; font-size: 1rem; }
+  .karte h2 .nr { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+    background: var(--akzent); color: var(--akzent-text); font-size: .8rem; }
+  .karte h2 .rechts { margin-left: auto; font-weight: 400; font-size: .85rem; color: var(--leise); }
+  #k-dateien { grid-area: dateien; } #k-skript { grid-area: skript; }
+  #k-ausgabe { grid-area: ausgabe; } #k-ergebnisse { grid-area: ergebnisse; }
+  .hinweis { color: var(--leise); font-size: .88rem; margin: .5rem 0 0; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .88em; }
+  .ablage { display: block; padding: 1.1rem; text-align: center; border: 2px dashed var(--rand); border-radius: 8px;
+    color: var(--leise); cursor: pointer; transition: border-color .15s, background .15s; }
+  .ablage:hover, body.ziehen .ablage { border-color: var(--akzent); color: var(--text); }
+  body.ziehen .ablage { background: color-mix(in srgb, var(--akzent) 8%, transparent); }
+  .ablage u { color: var(--akzent); text-decoration: none; font-weight: 600; }
+  .ablage.aus { opacity: .5; pointer-events: none; }
+  .liste { list-style: none; margin: .6rem 0 0; padding: 0; }
+  .liste li { display: flex; align-items: center; gap: .6rem; padding: .35rem .2rem; border-top: 1px solid var(--rand); }
+  .liste li:first-child { border-top: 0; }
+  .liste .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .liste .groesse { color: var(--leise); font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .weg { border: 0; background: none; color: var(--leise); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: .1rem .35rem; border-radius: 4px; }
+  .weg:hover { color: var(--fehler); background: var(--fehler-hg); }
+  textarea#skript, .CodeMirror { width: 100%; height: 30rem; border: 1px solid var(--rand); border-radius: 8px;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .85rem; background: var(--code); color: var(--text); }
+  textarea#skript { padding: .6rem; tab-size: 2; resize: vertical; }
+  .CodeMirror { line-height: 1.45; }
+  .CodeMirror-gutters { background: var(--code); border-right: 1px solid var(--rand); }
+  .CodeMirror-linenumber { color: var(--leise); }
+  .CodeMirror-cursor { border-left-color: var(--text); }
+  .CodeMirror-selected, .CodeMirror-focused .CodeMirror-selected { background: color-mix(in srgb, var(--akzent) 22%, transparent); }
+  .zeile-fehler { background: var(--fehler-hg); }
+  @media (prefers-color-scheme: dark) {
+    .cm-s-default .cm-keyword { color: #ff7b72; } .cm-s-default .cm-string { color: #a5d6ff; }
+    .cm-s-default .cm-number { color: #79c0ff; } .cm-s-default .cm-comment { color: #8b949e; }
+    .cm-s-default .cm-variable-2, .cm-s-default .cm-builtin { color: #d2a8ff; } .cm-s-default .cm-atom { color: #79c0ff; }
+    .cm-s-default .cm-operator, .cm-s-default .cm-arg-is { color: #e3e7ec; }
+    .CodeMirror-matchingbracket { color: #4ac26b !important; }
+  }
+  .knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .75rem; }
+  button, .knopf { font: inherit; font-size: .92rem; padding: .45rem 1rem; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--rand); background: var(--karte); color: var(--text); text-decoration: none;
+    display: inline-flex; align-items: center; gap: .5rem; }
+  button:hover:not(:disabled), .knopf:hover { border-color: var(--akzent); }
+  button.haupt { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-text); font-weight: 600; padding: .5rem 1.3rem; }
+  button.haupt:hover:not(:disabled) { filter: brightness(1.08); }
+  button:disabled { opacity: .5; cursor: default; }
+  kbd { font: .75rem ui-monospace, monospace; padding: .05rem .35rem; border: 1px solid currentColor; border-radius: 4px; opacity: .8; }
+  #lauf { display: none; margin-bottom: .75rem; } #lauf.an { display: block; }
+  #laufinfo { font-size: .85rem; color: var(--leise); margin-top: .3rem; font-variant-numeric: tabular-nums; }
+  #uhr { font-variant-numeric: tabular-nums; }
+  pre#out { margin: 0; background: var(--code); border: 1px solid var(--rand); border-radius: 8px; padding: .7rem .9rem;
+    min-height: 8rem; max-height: 34rem; overflow: auto; white-space: pre-wrap; word-break: break-word;
+    font: .82rem/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  #out .befehl { color: var(--leise); }
+  #out .meldung { color: var(--meldung); }
+  #out .fehler { color: var(--fehler); font-weight: 600; }
+  #out .ok { color: var(--ok); font-weight: 600; }
+  #bilder canvas { max-width: 100%; height: auto; border: 1px solid var(--rand); border-radius: 8px; margin-top: .75rem; display: block; background: #fff; }
+  #ergebnisse { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: 0; }
+  #ergebnisse:empty::before { content: "Noch keine."; color: var(--leise); font-size: .9rem; }
+  .endung { font: 700 .65rem ui-monospace, monospace; text-transform: uppercase; padding: .15rem .35rem; border-radius: 4px;
+    background: var(--akzent); color: var(--akzent-text); }
+  .endung.xlsx, .endung.csv { background: #1a7f37; } .endung.rds { background: #8250df; }
+  .knopf .groesse { color: var(--leise); font-size: .82rem; }
+  #allezip { margin-top: .75rem; }
+  footer { text-align: center; color: var(--leise); font-size: .82rem; padding: 0 1rem 1.5rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="marke">sicrcpp <span>offline</span></div>
+  <div id="status">Wird gestartet …</div>
+</header>
+<div id="startbalken" class="balken wartet"><div></div></div>
+
+<main>
+  <section class="karte" id="k-dateien">
+    <h2><span class="nr">1</span> Dateien</h2>
+    <label class="ablage aus" id="ablage" for="hochladen">Dateien hierher ziehen oder <u>auswählen</u></label>
+    <input type="file" id="hochladen" multiple disabled hidden>
+    <ul class="liste" id="dateien"></ul>
+    <p class="hinweis">Hochgeladene Dateien liegen im Ordner <code>daten/</code>, z. B. <code>read.csv2("daten/schaeden.csv")</code>.</p>
+  </section>
+
+  <section class="karte" id="k-skript">
+    <h2><span class="nr">2</span> R-Skript</h2>
+    <textarea id="skript" spellcheck="false"></textarea>
+    <div class="knoepfe">
+      <button id="los" class="haupt" disabled>Ausführen <kbd>Strg+Enter</kbd></button>
+      <button id="beispiel">Beispiel laden</button>
+    </div>
+  </section>
+
+  <section class="karte" id="k-ausgabe">
+    <h2><span class="nr">3</span> Ausgabe <span class="rechts" id="uhr"></span></h2>
+    <div id="lauf"><div class="balken" id="laufbalken"><div></div></div><div id="laufinfo"></div></div>
+    <pre id="out"></pre>
+    <div id="bilder"></div>
+  </section>
+
+  <section class="karte" id="k-ergebnisse">
+    <h2><span class="nr">4</span> Ergebnisse</h2>
+    <ul id="ergebnisse"></ul>
+    <button id="allezip" hidden>Alle herunterladen (.zip)</button>
+    <p class="hinweis">Alles, was das Skript in den Ordner <code>ergebnis/</code> schreibt.</p>
+  </section>
+</main>
+<footer>Gerechnet wird hier im Browser; die Daten verlassen den Rechner nicht.</footer>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const out = $('out');
+const log = (s, cls) => {
+  const unten = out.scrollTop + out.clientHeight >= out.scrollHeight - 4;
+  const span = document.createElement('span'); if (cls) span.className = cls; span.textContent = s + '\n'; out.append(span);
+  if (unten) out.scrollTop = out.scrollHeight;
+};
+const status = (text, art = '') => { $('status').textContent = text; $('status').className = art; $('status').title = text; };
+// m:ss.mmm, z. B. 0:03.612
+const zeit = (ms) => {
+  const t = Math.max(0, Math.round(ms)), m = Math.floor(t / 60000), s = Math.floor(t / 1000) % 60;
+  return `${m}:${String(s).padStart(2, '0')}.${String(t % 1000).padStart(3, '0')}`;
+};
+const groesse = (b) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1).replace('.', ',')} KB`
+  : `${(b / 1048576).toFixed(1).replace('.', ',')} MB`;
+const auto = new URLSearchParams(location.search).has('auto');
+const HOME = '/home/web_user';
+const beispiel = async () => (await fetch('beispiel.R')).text();
+// Für den Test: Ergebnisdateien als Base64 (nativ verglichen) und was der sicr()-Fortschrittsbalken empfing.
+window.__ergebnis = {};
+const neuerFortschritt = () => ({ meldungen: 0, letzte: null, erste_ms: null, letzte_ms: null, ende_ms: null });
+window.__fortschritt = neuerFortschritt();
+
+// ---- Editor (CodeMirror, sonst Textfeld) ----
+let editor = null;
+if (window.CodeMirror) {
+  editor = CodeMirror.fromTextArea($('skript'), { mode: 'r', lineNumbers: true, matchBrackets: true, indentUnit: 2,
+    tabSize: 2, viewportMargin: 50 });
+}
+const skript = () => editor ? editor.getValue() : $('skript').value;
+const skriptSetzen = (s) => { if (editor) editor.setValue(s); else $('skript').value = s; };
+let markiert = null;
+const markieren = (zeile) => {
+  if (markiert !== null && editor) editor.removeLineClass(markiert, 'background', 'zeile-fehler');
+  markiert = null;
+  if (zeile == null || !editor) return;
+  markiert = Math.min(Math.max(zeile, 1), editor.lineCount()) - 1;
+  editor.addLineClass(markiert, 'background', 'zeile-fehler');
+  editor.scrollIntoView({ line: markiert, ch: 0 }, 80);
+};
+skriptSetzen((!auto && localStorage.getItem('sicr-skript')) || await beispiel());
+const merken = () => localStorage.setItem('sicr-skript', skript());
+if (editor) editor.on('change', merken); else $('skript').addEventListener('input', merken);
+$('beispiel').onclick = async () => { skriptSetzen(await beispiel()); localStorage.removeItem('sicr-skript'); markieren(null); };
+
+// ---- webR starten, in drei Schritten ----
+const SCHRITTE = 3;
+const schritt = (i, text) => {
+  status(`Start ${i}/${SCHRITTE}: ${text} …`);
+  $('startbalken').firstElementChild.style.width = `${(i - 1) / SCHRITTE * 100 + 8}%`;
+};
+// Ausgabe kommt laufend über webR.read(); während eines Laufs geht sie an `empfaenger`.
+let empfaenger = null;
+let webR;
+const tStart = performance.now();
+try {
+  schritt(1, 'R wird geladen');
+  const base = new URL('webr/', location.href).href;
+  const { WebR } = await import(base + 'webr.mjs');
+  webR = new WebR({ baseUrl: base, repoUrl: new URL('repo/', location.href).href });
+  await webR.init();
+  (async () => { for (;;) { const m = await webR.read(); if (empfaenger) empfaenger(m); } })();
+  schritt(2, 'Pakete werden geladen');
+  // zip braucht openxlsx2 zum Speichern von Excel-Dateien, führt es aber nur unter Suggests.
+  await webR.installPackages(['sicrcpp', 'zip'], { quiet: true });
+  schritt(3, 'sicrcpp wird gestartet');
+  await webR.evalRVoid('suppressPackageStartupMessages(library(sicrcpp)); dir.create("daten", showWarnings = FALSE)');
+  $('startbalken').firstElementChild.style.width = '100%';
+  setTimeout(() => { $('startbalken').style.visibility = 'hidden'; }, 400);
+  status(`Bereit (Start in ${zeit(performance.now() - tStart)})`, 'ok');
+  $('los').disabled = false; $('hochladen').disabled = false; $('ablage').classList.remove('aus');
+} catch (e) {
+  $('startbalken').style.visibility = 'hidden';
+  status('webR konnte nicht starten', 'fehler');
+  log(String(e), 'fehler'); log('ERROR');
+  throw e;
+}
+
+// ---- Dateien: auswählen oder hineinziehen ----
+const dateien = new Map();
+const zeigeDateien = () => {
+  $('dateien').textContent = '';
+  for (const [name, bytes] of [...dateien].sort()) {
+    const li = document.createElement('li');
+    const n = document.createElement('span'); n.className = 'name'; n.textContent = 'daten/' + name; n.title = n.textContent;
+    const g = document.createElement('span'); g.className = 'groesse'; g.textContent = groesse(bytes);
+    const x = document.createElement('button'); x.className = 'weg'; x.textContent = '×'; x.title = 'Entfernen';
+    x.onclick = async () => {
+      await webR.evalRVoid('unlink(file.path("daten", f))', { env: { f: name } });
+      dateien.delete(name); zeigeDateien();
+    };
+    li.append(n, g, x); $('dateien').append(li);
+  }
+};
+const hinzufuegen = async (liste) => {
+  for (const f of liste) {
+    await webR.FS.writeFile(`${HOME}/daten/${f.name}`, new Uint8Array(await f.arrayBuffer()));
+    dateien.set(f.name, f.size);
+  }
+  zeigeDateien();
+};
+$('hochladen').onchange = async (ev) => { await hinzufuegen(ev.target.files); ev.target.value = ''; };
+let ziehTiefe = 0;
+document.addEventListener('dragenter', (e) => { e.preventDefault(); if (++ziehTiefe === 1) document.body.classList.add('ziehen'); });
+document.addEventListener('dragleave', () => { if (--ziehTiefe <= 0) { ziehTiefe = 0; document.body.classList.remove('ziehen'); } });
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => {
+  e.preventDefault(); ziehTiefe = 0; document.body.classList.remove('ziehen');
+  if (!$('hochladen').disabled && e.dataTransfer.files.length) hinzufuegen(e.dataTransfer.files);
+});
+
+// ---- Fehler in einfachem Deutsch; die Originalmeldung steht darunter ----
+const deutsch = (m) => {
+  let r;
+  if ((r = m.match(/object '(.+?)' not found/))) return `Das Objekt „${r[1]}“ gibt es nicht. Tippfehler, oder ist die Zeile, die es anlegt, noch nicht gelaufen?`;
+  if ((r = m.match(/could not find function "(.+?)"/))) return `Die Funktion „${r[1]}“ gibt es nicht. Tippfehler, oder fehlt library(…)?`;
+  if ((r = m.match(/there is no package called .(.+?).$/))) return `Das Paket „${r[1]}“ ist in dieser Offline-Fassung nicht enthalten.`;
+  if ((r = m.match(/unused arguments? \((.+)\)/))) return `Diese Funktion kennt das Argument „${r[1]}“ nicht. Tippfehler im Namen?`;
+  if ((r = m.match(/argument "(.+?)" is missing, with no default/))) return `Das Argument „${r[1]}“ fehlt, und es hat keinen Standardwert.`;
+  if (/cannot open (file|the connection)|No such file or directory/.test(m)) return 'Eine Datei wurde nicht gefunden. Hochgeladene Dateien liegen im Ordner daten/, z. B. read.csv2("daten/name.csv").';
+  if ((r = m.match(/unexpected ([^\n]+?)(\n|$)/))) return `Das ist so kein gültiges R (unerwartet: ${r[1]}). Oft fehlt eine Klammer, ein Komma oder ein Anführungszeichen.`;
+  return null;
+};
+
+// ---- Fortschritt von sicr(): Teile wie "\r  37 of 100 (37%) --- remaining time approx. 2.1 secs" ----
+const FORTSCHRITT = /^\s*(\d+) of (\d+) \(([\d.e+-]+)%\)(?: --- remaining time approx\. (.*?))?\s*$/;
+const fortschritt = (teil) => {
+  const m = teil.match(FORTSCHRITT); if (!m) return false;
+  const [i, n] = [Number(m[1]), Number(m[2])];
+  $('lauf').classList.add('an');
+  $('laufbalken').firstElementChild.style.width = `${i / n * 100}%`;
+  $('laufinfo').textContent = `sicr(): ${i.toLocaleString('de-DE')} von ${n.toLocaleString('de-DE')} Realisierungen`
+    + (m[4] && i < n ? ` · noch etwa ${m[4]}` : '');
+  const f = window.__fortschritt, jetzt = performance.now();
+  f.meldungen++; f.letzte = `${i}/${n}`; f.erste_ms ??= jetzt; f.letzte_ms = jetzt;
+  return true;
+};
+const ausgabe = (m) => {
+  if (m.type !== 'stdout' && m.type !== 'stderr') return;
+  const s = String(m.data);
+  if (m.type === 'stderr') return log(s, 'meldung');
+  if (!s.includes('\r')) return log(s, /^[>+] /.test(s) ? 'befehl' : '');
+  // Mit \r überschreibt sicr() seine Fortschrittszeile; die Teile gehen an den Balken, der Rest in die Ausgabe.
+  for (const teil of s.split('\r')) if (!fortschritt(teil) && teil.trim()) log(teil);
+};
+
+// ---- Ausführen ----
+// Letzte Zeile jedes Laufs: danach ist alle Ausgabe des Laufs gelesen.
+const ENDE = '\u0001ende\u0001';
+// Das Skript läuft Ausdruck für Ausdruck wie source(echo = TRUE), damit ein Fehler seine Zeile kennt.
+const LAUF = `local({
+  unlink("ergebnis", recursive = TRUE); dir.create("ergebnis")
+  c0 <- sicrcpp:::.sicr_engine_stats$cpp
+  fehler <- NULL; zeile <- NA_integer_
+  aus <- tryCatch(parse(".skript.R", keep.source = TRUE, encoding = "UTF-8"), error = function(e) e)
+  if (inherits(aus, "error")) {
+    fehler <- conditionMessage(aus)
+    z <- regmatches(fehler, regexec("^[^\\n]*?:(\\\\d+):\\\\d+:", fehler))[[1]]
+    if (length(z) == 2L) zeile <- as.integer(z[2])
+  } else {
+    refs <- attr(aus, "srcref")
+    for (i in seq_along(aus)) {
+      zeile <- refs[[i]][1L]
+      text <- as.character(refs[[i]])
+      cat(paste0(c("> ", rep("+ ", length(text) - 1L)), text), sep = "\\n")
+      weiter <- tryCatch(withCallingHandlers({
+          r <- withVisible(eval(aus[[i]], globalenv()))
+          if (r$visible) print(r$value)
+          TRUE
+        }, warning = function(w) {
+          message("Warnung (Zeile ", zeile, "): ", conditionMessage(w)); invokeRestart("muffleWarning")
+        }), error = function(e) { fehler <<- conditionMessage(e); FALSE })
+      if (!weiter) break
+    }
+  }
+  f <- list.files("ergebnis")
+  erg <- list(fehler = fehler, zeile = as.integer(zeile), cpp = sicrcpp:::.sicr_engine_stats$cpp - c0,
+    dateien = f, groessen = as.numeric(file.size(file.path("ergebnis", f))))
+  cat("${ENDE}\\n")
+  erg
+})`;
+
+let laeuft = false;
+async function ausfuehren(code) {
+  if (laeuft || $('los').disabled) return false;
+  laeuft = true; $('los').disabled = true; markieren(null);
+  out.textContent = ''; $('bilder').textContent = ''; $('ergebnisse').textContent = ''; $('allezip').hidden = true;
+  $('lauf').classList.remove('an'); $('laufbalken').firstElementChild.style.width = '0';
+  window.__ergebnis = {}; window.__fortschritt = neuerFortschritt();
+  const t0 = performance.now();
+  status('Rechnet …', 'laeuft');
+  const uhr = setInterval(() => { $('uhr').textContent = 'läuft ' + zeit(performance.now() - t0).slice(0, -2); }, 100);
+  let gelesenOk; const gelesen = new Promise((ok) => { gelesenOk = ok; });
+  empfaenger = (m) => { if (m.type === 'stdout' && String(m.data) === ENDE) gelesenOk(); else ausgabe(m); };
+  const shelter = await new webR.Shelter();
+  let ok = false;
+  try {
+    await webR.FS.writeFile(`${HOME}/.skript.R`, new TextEncoder().encode(code));
+    // captureStreams: false, damit Ausgabe und Fortschritt sofort erscheinen; Grafiken werden weiter gesammelt.
+    const res = await shelter.captureR(LAUF, { captureStreams: false, captureConditions: false,
+      captureGraphics: { width: 800, height: 500 } });
+    const dauer = performance.now() - t0;
+    window.__fortschritt.ende_ms = performance.now();
+    await Promise.race([gelesen, new Promise((weiter) => setTimeout(weiter, 3000))]);
+    for (const img of res.images) {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0); $('bilder').append(c);
+    }
+    const r = await res.result.toJs();
+    const wert = (name) => r.values[r.names.indexOf(name)];
+    const fehler = wert('fehler'), zeile = wert('zeile').values[0], cpp = wert('cpp').values[0];
+    const namen = wert('dateien').values, groessen = wert('groessen').values;
+    for (const [i, name] of namen.entries()) {
+      const bytes = await webR.FS.readFile(`${HOME}/ergebnis/${name}`);
+      ergebnisZeigen(name, groessen[i], bytes);
+      let s = ''; for (let j = 0; j < bytes.length; j += 0x8000) s += String.fromCharCode(...bytes.subarray(j, j + 0x8000));
+      window.__ergebnis[name] = btoa(s);
+    }
+    $('allezip').hidden = namen.length < 2;
+    $('uhr').textContent = zeit(dauer);
+    if (fehler.type !== 'null') {
+      // Ein Syntaxfehler am Skriptende meldet die Zeile nach der letzten; gezeigt wird die letzte.
+      const letzte = code.replace(/\n+$/, '').split('\n').length;
+      const z = zeile == null ? null : Math.min(Math.max(zeile, 1), letzte);
+      const roh = fehler.values[0], wo = z != null ? `Fehler in Zeile ${z}` : 'Fehler';
+      const klar = deutsch(roh);
+      log(`${wo}: ${klar ?? roh}`, 'fehler');
+      if (klar) log(`(R meldet: ${roh})`, 'meldung');
+      log(`Abgebrochen nach ${zeit(dauer)}`, 'meldung');
+      markieren(z);
+      status(`${wo}, nach ${zeit(dauer)}`, 'fehler');
+    } else {
+      ok = true;
+      log(`Fertig in ${zeit(dauer)}`, 'ok');
+      status(`Fertig in ${zeit(dauer)} · sicr()-Läufe mit C++-Kern: ${cpp}`, 'ok');
+      log(`engine_cpp_calls=${cpp}`, 'befehl');
+    }
+  } catch (e) {
+    const dauer = zeit(performance.now() - t0);
+    log('Fehler: ' + e, 'fehler'); log(`Abgebrochen nach ${dauer}`, 'meldung');
+    $('uhr').textContent = dauer; status(`Fehler, nach ${dauer}`, 'fehler');
+  } finally {
+    clearInterval(uhr); empfaenger = null; laeuft = false;
+    $('los').disabled = false; shelter.purge().catch(() => {});
+  }
+  return ok;
+}
+
+// ---- Ergebnisse herunterladen ----
+const ergebnisZeigen = (name, bytes, inhalt) => {
+  const a = document.createElement('a'); a.className = 'knopf'; a.download = name; a.title = 'ergebnis/' + name;
+  a.href = URL.createObjectURL(new Blob([inhalt]));
+  const endung = ((name.match(/\.([^.]+)$/) || [])[1] || 'datei').toLowerCase();
+  const e = document.createElement('span'); e.className = 'endung ' + endung; e.textContent = endung;
+  const g = document.createElement('span'); g.className = 'groesse'; g.textContent = groesse(bytes);
+  a.append(e, document.createTextNode(name), g);
+  const li = document.createElement('li'); li.append(a); $('ergebnisse').append(li);
+};
+$('allezip').onclick = async () => {
+  $('allezip').disabled = true;
+  try {
+    await webR.evalRVoid('unlink("/tmp/ergebnis.zip"); zip::zip("/tmp/ergebnis.zip", list.files("ergebnis"), root = "ergebnis")');
+    const a = document.createElement('a'); a.download = 'sicr-ergebnis.zip';
+    a.href = URL.createObjectURL(new Blob([await webR.FS.readFile('/tmp/ergebnis.zip')], { type: 'application/zip' }));
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } finally { $('allezip').disabled = false; }
+};
+
+const starten = () => ausfuehren(skript());
+$('los').onclick = starten;
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); starten(); }
+});
+if (/Mac/.test(navigator.platform)) $('los').querySelector('kbd').textContent = '⌘+Enter';
+if (auto) log((await ausfuehren(skript())) ? 'DONE' : 'ERROR');
+</script>
+</body>
+</html>
