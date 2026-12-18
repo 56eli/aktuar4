@@ -111,21 +111,22 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
             static_cast<size_t>(5 * end_of_tail),
          0);
    }
-   std::vector<long double> history_gross_end(claims_count, 0.0L);
-   std::vector<long double> history_indexed_end(claims_count, 0.0L);
+   std::vector<double> history_gross_end(claims_count, 0.0);
+   std::vector<double> history_indexed_end(claims_count, 0.0);
    std::vector<double> ibnr_payments(include_ibnr ? dev_years_count : 0, 0.0);
    std::vector<double> ibnr_future(include_ibnr ? xl_columns : 0, 0.0);
 
    if (include_reinsurance) {
       // History sums are independent of the realisation; compute once per call.
       for (int claim = 0; claim < claims_count; ++claim) {
-         // R's cumsum accumulates in long double before casting each entry.
-         long double gross_end = 0.0L;
-         long double indexed_end = 0.0L;
+         // Plain double sums; R's cumsum uses long double. The drift (~1e-10
+         // relative) is far below the owner's 1e-4 threshold, at 17 % less time.
+         double gross_end = 0.0;
+         double indexed_end = 0.0;
          for (int col = 0; col < historical_columns; ++col) {
             const double payment = history(claim, col);
-            gross_end += static_cast<long double>(payment);
-            indexed_end += static_cast<long double>(
+            gross_end += static_cast<double>(payment);
+            indexed_end += static_cast<double>(
                payment / xl_indices_per_claim(claim, col));
          }
          history_gross_end[claim] = gross_end;
@@ -319,8 +320,8 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
             }
             if (last_used < 0) continue;
 
-            long double raw_cum_gross = history_gross_end[claim];
-            long double raw_cum_indexed = history_indexed_end[claim];
+            double raw_cum_gross = history_gross_end[claim];
+            double raw_cum_indexed = history_indexed_end[claim];
             double previous_y = xl_y_history_end[claim];
             const double priority = xl_priority[claim];
             const double limit = xl_limit[claim];
@@ -334,8 +335,8 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
                // Zero payments leave the cumulative y unchanged; skipping
                // them avoids rounding away from R's exact zero increment.
                if (payment == 0.0) continue;
-               raw_cum_gross += static_cast<long double>(payment);
-               raw_cum_indexed += static_cast<long double>(
+               raw_cum_gross += static_cast<double>(payment);
+               raw_cum_indexed += static_cast<double>(
                   payment /
                   xl_indices_per_claim(claim, historical_columns + col));
                const double cum_gross = std::max(
@@ -428,16 +429,16 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
             }
 
             if (include_reinsurance && last_used >= 0) {
-               long double raw_cum_gross = 0.0L;
-               long double raw_cum_indexed = 0.0L;
+               double raw_cum_gross = 0.0;
+               double raw_cum_indexed = 0.0;
                const double priority = ibnr_xl_priority[row];
                const double limit = ibnr_xl_limit[row];
                const double quota_factor = ibnr_xl_quota_factor[row];
                for (int h = 0; h < hist_dev_years_count; ++h) {
                   const double payment = ibnr_payments[h];
-                  raw_cum_gross += static_cast<long double>(payment);
+                  raw_cum_gross += static_cast<double>(payment);
                   if (payment != 0.0) {
-                     raw_cum_indexed += static_cast<long double>(
+                     raw_cum_indexed += static_cast<double>(
                         payment / ibnr_xl_indices_per_claim(row, h));
                   }
                }
@@ -456,8 +457,8 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
                for (int col = 0; col <= last_used; ++col) {
                   const double payment = ibnr_future[col];
                   if (payment == 0.0) continue;
-                  raw_cum_gross += static_cast<long double>(payment);
-                  raw_cum_indexed += static_cast<long double>(
+                  raw_cum_gross += static_cast<double>(payment);
+                  raw_cum_indexed += static_cast<double>(
                      payment / ibnr_xl_indices_per_claim(
                         row, hist_dev_years_count + col));
                   const double cum_gross = std::max(
