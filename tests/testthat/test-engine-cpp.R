@@ -60,12 +60,13 @@ history <- generate_history_per_claim(
    first_orig_year = 1989,
    last_orig_year = 2023)
 
-run_engine <- function(engine, args, n, seed) {
+run_engine <- function(engine, args, n, seed, detailed_export = FALSE) {
    old <- options(sicr.engine = engine)
    on.exit(options(old), add = TRUE)
    set.seed(999)
    result <- do.call(sicr, c(args, list(
-      n = n, seed = seed, progress = FALSE, summary = FALSE)))
+      n = n, seed = seed, progress = FALSE, summary = FALSE,
+      detailed_export = detailed_export)))
    list(result = result, seed = .Random.seed)
 }
 
@@ -295,15 +296,73 @@ test_that("cpp reinsurance progress branch matches R engine", {
    expect_identical(cpp$seed, r$seed)
 })
 
-test_that("outside the stage-3 envelope cpp setting falls back identically", {
+test_that("cpp engine matches R engine for full example with annuities and IBNR", {
    stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
-   stats_env$cpp <- 0L
-   r <- run_engine("r", full_args, n = 2, seed = 12345)
-   cpp <- run_engine("cpp", full_args, n = 2, seed = 12345)
-   expect_identical(stats_env$cpp, 0L)
-   expect_identical(cpp$result, r$result)
-   expect_identical(cpp$seed, r$seed)
-   expect_identical(cpp, r)
+   for (seed in c(12345, 42)) {
+      for (n in c(1, 5)) {
+         stats_env$cpp <- 0L
+         r <- run_engine("r", full_args, n = n, seed = seed)
+         cpp <- run_engine("cpp", full_args, n = n, seed = seed)
+         expect_gt(stats_env$cpp, 0L)
+         expect_equal(cpp$result, r$result, tolerance = 1e-12)
+         expect_identical(dimnames(cpp$result), dimnames(r$result))
+         expect_identical(attr(cpp$result, "ibnr_list"),
+                          attr(r$result, "ibnr_list"))
+         expect_identical(names(attributes(cpp$result)),
+                          names(attributes(r$result)))
+         expect_identical(cpp$seed, r$seed)
+      }
+   }
+})
+
+test_that("cpp engine matches R engine for active or future annuities alone", {
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   pools_no_future <- pools
+   pools_no_future[3] <- list(NULL)
+   active_only <- full_args
+   active_only$pools <- pools_no_future
+   future_only <- full_args
+   future_only$active_annuities <- NULL
+   no_reinsurance <- function(args) {
+      args$reinsurance <- NULL
+      args
+   }
+   cases <- list(
+      active_only,
+      no_reinsurance(active_only),
+      future_only,
+      no_reinsurance(future_only)
+   )
+   for (args in cases) {
+      for (seed in c(12345, 42)) {
+         stats_env$cpp <- 0L
+         r <- run_engine("r", args, n = 3, seed = seed)
+         cpp <- run_engine("cpp", args, n = 3, seed = seed)
+         expect_gt(stats_env$cpp, 0L)
+         expect_equal(cpp$result, r$result, tolerance = 1e-12)
+         expect_identical(dimnames(cpp$result), dimnames(r$result))
+         expect_identical(attr(cpp$result, "ibnr_list"),
+                          attr(r$result, "ibnr_list"))
+         expect_identical(names(attributes(cpp$result)),
+                          names(attributes(r$result)))
+         expect_identical(cpp$seed, r$seed)
+      }
+   }
+})
+
+test_that("detailed_export stays on R and is identical for both engine settings", {
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   for (args in list(full_args, full_envelope_args)) {
+      stats_env$cpp <- 0L
+      r <- run_engine("r", args, n = 2, seed = 12345,
+                      detailed_export = TRUE)
+      cpp <- run_engine("cpp", args, n = 2, seed = 12345,
+                        detailed_export = TRUE)
+      expect_identical(stats_env$cpp, 0L)
+      expect_identical(cpp$result, r$result)
+      expect_identical(cpp$seed, r$seed)
+      expect_identical(cpp, r)
+   }
 })
 
 test_that("cpp engine falls back for non-Rejection sample.kind", {
@@ -366,6 +425,47 @@ test_that("cpp engine counter records only envelope dispatches", {
    expect_identical(stats_env$cpp, 1L)
 
    stats_env$cpp <- 0L
-   run_engine("cpp", full_args, n = 1, seed = 12345)
+   run_engine("cpp", full_args, n = 1, seed = 12345,
+              detailed_export = TRUE)
    expect_identical(stats_env$cpp, 0L)
+})
+
+test_that("annuity precheck rejects duplicate claim ids, non-finite probs and bad pool indices", {
+   prep <- sicr:::.sicr_prepare(
+      large_claims_list = large_claims_list,
+      first_orig_year = 1989,
+      last_orig_year = 2023,
+      pools = pools,
+      indices = indices_xmpl,
+      history = history,
+      exposure = exposure_xmpl,
+      years_for_ibnr_pools = 2014:2023,
+      active_annuities = active_annuities_xmpl,
+      age_shift = age_shift_xmpl,
+      mortality = mortality_xmpl,
+      reinsurance = reinsurance_xmpl)
+   expect_true(sicr:::.sicr_annuity_cpp_precheck(prep))
+   expect_true(sicr:::.sicr_cpp_eligible(prep, 1))
+
+   prep_dup <- prep
+   prep_dup$large_claims_list$Claim_id[2] <-
+      prep_dup$large_claims_list$Claim_id[1]
+   expect_false(sicr:::.sicr_annuity_cpp_precheck(prep_dup))
+   expect_false(sicr:::.sicr_cpp_eligible(prep_dup, 1))
+
+   prep_prob <- prep
+   prep_prob$active_annuities_probabilities[1, 1] <- Inf
+   expect_false(sicr:::.sicr_annuity_cpp_precheck(prep_prob))
+   expect_false(sicr:::.sicr_cpp_eligible(prep_prob, 1))
+
+   prep_future_prob <- prep
+   prep_future_prob$future_annuities_probabilities[1, 1] <- NaN
+   expect_false(sicr:::.sicr_annuity_cpp_precheck(prep_future_prob))
+   expect_false(sicr:::.sicr_cpp_eligible(prep_future_prob, 1))
+
+   prep_pool <- prep
+   pool_count <- nrow(prep_pool$future_annuities_payments)
+   prep_pool$pools_as_matrix[[2]][1, 3] <- pool_count + 1
+   expect_false(sicr:::.sicr_annuity_cpp_precheck(prep_pool))
+   expect_false(sicr:::.sicr_cpp_eligible(prep_pool, 1))
 })

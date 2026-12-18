@@ -86,6 +86,11 @@ ibnr_reinsurance_args <- list(
    years_for_ibnr_pools = 2014:2023,
    reinsurance = reinsurance_xmpl)
 
+full_args <- c(ibnr_reinsurance_args, list(
+   active_annuities = active_annuities_xmpl,
+   age_shift = age_shift_xmpl,
+   mortality = mortality_xmpl))
+
 run_case <- function(label, case_args) {
    run_sicr <- function(engine) {
       old <- options(sicr.engine = engine)
@@ -130,3 +135,4 @@ run_case <- function(label, case_args) {
 run_case("Known claims", known_args)
 run_case("Known claims + XL reinsurance", reinsurance_args)
 run_case("IBNR + XL reinsurance", ibnr_reinsurance_args)
+run_case("Full (annuities + IBNR + XL reinsurance)", full_args)

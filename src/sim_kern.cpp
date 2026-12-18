@@ -43,6 +43,15 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
                               Rcpp::NumericVector ibnr_xl_priority,
                               Rcpp::NumericVector ibnr_xl_limit,
                               Rcpp::NumericVector ibnr_xl_quota_factor,
+                              int include_active_annuities,
+                              Rcpp::NumericMatrix active_annuities_payments,
+                              Rcpp::NumericMatrix active_annuities_probabilities,
+                              Rcpp::IntegerVector active_annuity_claim_index,
+                              int include_future_annuities,
+                              Rcpp::NumericMatrix future_annuities_payments,
+                              Rcpp::NumericMatrix future_annuities_probabilities,
+                              Rcpp::NumericVector future_annuity_ratio,
+                              Rcpp::NumericVector future_dev_year_since_large,
                               int n) {
    Rcpp::RNGScope rng_scope;
 
@@ -62,6 +71,12 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
 
    Rcpp::NumericMatrix gross_accum(claims_count, used_columns);
    Rcpp::NumericMatrix claim_accum(claims_count, used_columns);
+   Rcpp::NumericMatrix active_accum(
+      include_active_annuities ? claims_count : 0,
+      include_active_annuities ? used_columns : 0);
+   Rcpp::NumericMatrix future_accum(
+      include_future_annuities ? claims_count : 0,
+      include_future_annuities ? used_columns : 0);
    Rcpp::NumericVector gross_results(n);
    Rcpp::NumericMatrix reinsurance_xl_accum(
       include_reinsurance ? claims_count : 0,
@@ -78,6 +93,24 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
    std::vector<double> current_class(claims_count);
    std::vector<double> current_dev_year(claims_count);
    std::vector<double> claim_realisation(matrix_size);
+   std::vector<double> gross_realisation(matrix_size);
+   std::vector<double> active_realisation;
+   std::vector<double> future_realisation;
+   std::vector<int> future_annuities_indices;
+   if (include_active_annuities) {
+      active_realisation.assign(
+         static_cast<size_t>(claims_count) * static_cast<size_t>(used_columns),
+         0.0);
+   }
+   if (include_future_annuities) {
+      future_realisation.assign(
+         static_cast<size_t>(claims_count) * static_cast<size_t>(used_columns),
+         0.0);
+      future_annuities_indices.assign(
+         static_cast<size_t>(claims_count) *
+            static_cast<size_t>(5 * end_of_tail),
+         0);
+   }
    std::vector<long double> history_gross_end(claims_count, 0.0L);
    std::vector<long double> history_indexed_end(claims_count, 0.0L);
    std::vector<double> ibnr_payments(include_ibnr ? dev_years_count : 0, 0.0);
@@ -106,6 +139,9 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
          current_dev_year[claim] = initial_dev_year[claim];
       }
       std::fill(claim_realisation.begin(), claim_realisation.end(), 0.0);
+      if (include_future_annuities) {
+         std::fill(future_realisation.begin(), future_realisation.end(), 0.0);
+      }
 
       for (int year = 1; year <= end_of_tail; ++year) {
          for (int claim = 0; claim < claims_count; ++claim) {
@@ -128,10 +164,10 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
             const bool active = dev_year_after <= end_tail_d;
             double payment = 0.0;
             double new_class = 0.0;
+            int row = 0;
             if (active) {
                // R row: start - 1 + random_row (1-based); here 0-based.
-               const int row = static_cast<int>(
-                  start - 1.0 + random_row - 1.0);
+               row = static_cast<int>(start - 1.0 + random_row - 1.0);
                payment = pools_matrix(row, 0);
                new_class = pools_matrix(row, 1);
             }
@@ -147,22 +183,122 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
                   static_cast<size_t>(claims_count) +
                static_cast<size_t>(claim)] = indexed_payment;
 
+            if (include_future_annuities) {
+               for (int k = 0; k < 5; ++k) {
+                  const int value = active
+                     ? static_cast<int>(pools_matrix(row, 2 + k))
+                     : 0;
+                  const size_t column =
+                     static_cast<size_t>(k * end_of_tail + (year - 1));
+                  future_annuities_indices[
+                     column * static_cast<size_t>(claims_count) +
+                     static_cast<size_t>(claim)] = value;
+               }
+            }
+
             current_dev_year[claim] = dev_year_after;
             current_class[claim] = new_class;
          }
       }
 
+      if (include_active_annuities) {
+         std::fill(
+            active_realisation.begin(),
+            active_realisation.begin() +
+               static_cast<size_t>(claims_count) * 130u,
+            0.0);
+         const int active_count = active_annuities_probabilities.nrow();
+         for (int a = 0; a < active_count; ++a) {
+            const double u = R::runif(0.0, 1.0);
+            int survival = 1;
+            for (int c = 0; c < 130; ++c) {
+               if (u <= active_annuities_probabilities(a, c)) {
+                  survival = c + 1;
+                  break;
+               }
+            }
+            const int claim_index = active_annuity_claim_index[a];
+            if (claim_index >= 1 && claim_index <= claims_count) {
+               const size_t slot = static_cast<size_t>(claim_index - 1);
+               for (int c = 0; c < survival - 1; ++c) {
+                  active_realisation[
+                     static_cast<size_t>(c) * static_cast<size_t>(claims_count) +
+                     slot] += active_annuities_payments(a, c);
+               }
+            }
+         }
+      }
+
+      if (include_future_annuities) {
+         const int tail_years = end_of_tail;
+         for (int j = 0; j < 5 * tail_years; ++j) {
+            const int year = j % tail_years + 1;
+            const double ratio = future_annuity_ratio[year - 1];
+            for (int r = 0; r < claims_count; ++r) {
+               const int index = future_annuities_indices[
+                  static_cast<size_t>(j) * static_cast<size_t>(claims_count) +
+                  static_cast<size_t>(r)];
+               if (index <= 0) continue;
+               const double u = R::runif(0.0, 1.0);
+               int survival = 1;
+               for (int c = 0; c < 130; ++c) {
+                  if (u <= future_annuities_probabilities(index - 1, c)) {
+                     survival = c + 1;
+                     break;
+                  }
+               }
+               const double dev_year =
+                  future_dev_year_since_large[r] + static_cast<double>(year);
+               const double tf_inner = std::min(
+                  1.0, (dev_year - start_tail_d) / tail_denom);
+               const double tf = std::min(1.0, 1.0 - tf_inner);
+               const size_t target_base =
+                  static_cast<size_t>(year - 1) *
+                     static_cast<size_t>(claims_count) +
+                  static_cast<size_t>(r);
+               for (int c = 0; c < survival - 1; ++c) {
+                  const double payment =
+                     future_annuities_payments(index - 1, c);
+                  const double add = (payment * ratio) * tf;
+                  future_realisation[
+                     target_base +
+                     static_cast<size_t>(c) *
+                        static_cast<size_t>(claims_count)] += add;
+               }
+            }
+         }
+      }
+
+      std::fill(gross_realisation.begin(), gross_realisation.end(), 0.0);
       double realisation_sum = 0.0;
       for (int col = 0; col < used_columns; ++col) {
          for (int claim = 0; claim < claims_count; ++claim) {
-            const double value =
-               claim_realisation[
-                  static_cast<size_t>(col) *
-                     static_cast<size_t>(claims_count) +
-                  static_cast<size_t>(claim)];
-            gross_accum(claim, col) += value;
-            claim_accum(claim, col) += value;
-            realisation_sum += value;
+            const size_t idx =
+               static_cast<size_t>(col) *
+                  static_cast<size_t>(claims_count) +
+               static_cast<size_t>(claim);
+            const double claim_value = claim_realisation[idx];
+            double gross_value = claim_value;
+            double active_value = 0.0;
+            double future_value = 0.0;
+            if (include_active_annuities) {
+               active_value = active_realisation[idx];
+               gross_value = gross_value + active_value;
+            }
+            if (include_future_annuities) {
+               future_value = future_realisation[idx];
+               gross_value = gross_value + future_value;
+            }
+            gross_realisation[idx] = gross_value;
+            gross_accum(claim, col) += gross_value;
+            claim_accum(claim, col) += claim_value;
+            if (include_active_annuities) {
+               active_accum(claim, col) += active_value;
+            }
+            if (include_future_annuities) {
+               future_accum(claim, col) += future_value;
+            }
+            realisation_sum += gross_value;
          }
       }
       gross_results[realisation] = realisation_sum;
@@ -173,7 +309,7 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
             // Zero future payments leave y constant, so XL increments vanish.
             int last_used = -1;
             for (int col = used_columns - 1; col >= 0; --col) {
-               if (claim_realisation[
+               if (gross_realisation[
                       static_cast<size_t>(col) *
                          static_cast<size_t>(claims_count) +
                       static_cast<size_t>(claim)] != 0.0) {
@@ -191,7 +327,7 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
             const double quota_factor = xl_quota_factor[claim];
 
             for (int col = 0; col <= last_used; ++col) {
-               const double payment = claim_realisation[
+               const double payment = gross_realisation[
                   static_cast<size_t>(col) *
                      static_cast<size_t>(claims_count) +
                   static_cast<size_t>(claim)];
@@ -254,7 +390,7 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
                if (g_start <= dev_years_count) {
                   const int g_count = dev_years_count - g_start + 1;
                   for (int k = 0; k < g_count; ++k) {
-                     ibnr_payments[g_start - 1 + k] = claim_realisation[
+                     ibnr_payments[g_start - 1 + k] = gross_realisation[
                         static_cast<size_t>(k) *
                            static_cast<size_t>(claims_count) +
                         static_cast<size_t>(claim_index)];
@@ -367,6 +503,10 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
    return Rcpp::List::create(
       Rcpp::Named("gross_accum") = gross_accum,
       Rcpp::Named("claim_accum") = claim_accum,
+      // Returned unaveraged: the R assembly divides both layers by n after
+      // the loop, in batch and per-realisation progress mode alike.
+      Rcpp::Named("active_accum") = active_accum,
+      Rcpp::Named("future_accum") = future_accum,
       Rcpp::Named("gross_results") = gross_results,
       Rcpp::Named("reinsurance_xl_accum") = reinsurance_xl_accum,
       Rcpp::Named("reinsurance_results") = reinsurance_results,

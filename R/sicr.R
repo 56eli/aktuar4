@@ -617,6 +617,145 @@ sicr <- function(n,
    !is.null(.sicr_ibnr_cpp_data(prepared))
 }
 
+# Validate and flatten annuity inputs for the C++ kernel; NULL means fall back
+# to the unchanged R engine.
+.sicr_annuity_cpp_data <- function(prepared) {
+   scalar_int <- function(x) {
+      is.numeric(x) && length(x) == 1L && !is.na(x) &&
+         is.finite(x) && x == floor(x)
+   }
+   include_active <- isTRUE(prepared$include_active_annuities)
+   include_future <- isTRUE(prepared$include_future_annuities)
+   if (!include_active && !include_future) {
+      return(list(
+         include_active_annuities = 0L,
+         include_future_annuities = 0L,
+         active_annuities_payments = matrix(numeric(0), 0L, 0L),
+         active_annuities_probabilities = matrix(numeric(0), 0L, 0L),
+         active_annuity_claim_index = integer(0),
+         future_annuities_payments = matrix(numeric(0), 0L, 0L),
+         future_annuities_probabilities = matrix(numeric(0), 0L, 0L),
+         future_annuity_ratio = numeric(0),
+         future_dev_year_since_large = numeric(0)
+      ))
+   }
+
+   claims_count <- prepared$claims_count
+   if (!scalar_int(claims_count) || claims_count < 1) return(NULL)
+   large_claims_list <- prepared$large_claims_list
+   if (is.null(large_claims_list) ||
+       NROW(large_claims_list) != claims_count) return(NULL)
+   claim_ids <- large_claims_list$Claim_id
+   if (length(claim_ids) != claims_count || anyDuplicated(claim_ids)) {
+      return(NULL)
+   }
+   dev_since_large <- large_claims_list$Dev_year_since_large
+   if (!is.numeric(dev_since_large) ||
+       length(dev_since_large) != claims_count ||
+       !all(is.finite(dev_since_large))) return(NULL)
+   dev_since_large <- as.numeric(dev_since_large)
+
+   used_columns <- prepared$used_columns
+   end_of_tail <- prepared$end_of_tail
+   if (!scalar_int(used_columns) || !scalar_int(end_of_tail) ||
+       end_of_tail < 1) return(NULL)
+
+   active_payments <- prepared$active_annuities_payments
+   active_probs <- prepared$active_annuities_probabilities
+   active_claim_index <- integer(0)
+   if (include_active) {
+      if (used_columns < 130L) return(NULL)
+      if (!is.matrix(active_payments) || !is.double(active_payments) ||
+          !is.matrix(active_probs) || !is.double(active_probs)) return(NULL)
+      if (ncol(active_payments) != 130L ||
+          ncol(active_probs) != 130L) return(NULL)
+      if (nrow(active_payments) < 1L ||
+          nrow(active_probs) != nrow(active_payments)) return(NULL)
+      if (!all(is.finite(active_payments)) ||
+          !all(is.finite(active_probs))) return(NULL)
+      active_annuities <- prepared$active_annuities
+      if (is.null(active_annuities) ||
+          NROW(active_annuities) != nrow(active_payments)) return(NULL)
+      active_claim_index <- match(active_annuities$Claim_id, claim_ids)
+      active_claim_index[is.na(active_claim_index)] <- 0L
+      active_claim_index <- as.integer(active_claim_index)
+   } else {
+      active_payments <- matrix(numeric(0), 0L, 0L)
+      active_probs <- matrix(numeric(0), 0L, 0L)
+   }
+
+   future_payments <- prepared$future_annuities_payments
+   future_probs <- prepared$future_annuities_probabilities
+   future_ratio <- numeric(0)
+   if (include_future) {
+      if (used_columns < end_of_tail + 129L) return(NULL)
+      if (!is.matrix(future_payments) || !is.double(future_payments) ||
+          !is.matrix(future_probs) || !is.double(future_probs)) return(NULL)
+      if (ncol(future_payments) != 130L ||
+          ncol(future_probs) != 130L) return(NULL)
+      if (nrow(future_payments) < 1L ||
+          nrow(future_probs) != nrow(future_payments)) return(NULL)
+      if (!all(is.finite(future_payments)) ||
+          !all(is.finite(future_probs))) return(NULL)
+      pool_count <- nrow(future_payments)
+
+      mat_list <- prepared$pools_as_matrix
+      if (!is.list(mat_list) || length(mat_list) < 2L) return(NULL)
+      pools_matrix <- mat_list[[2]]
+      if (!is.matrix(pools_matrix) || !is.double(pools_matrix) ||
+          ncol(pools_matrix) < 7L) return(NULL)
+      annuity_pool_columns <- pools_matrix[, 3:7, drop = FALSE]
+      if (!all(is.finite(annuity_pool_columns)) ||
+          any(annuity_pool_columns != floor(annuity_pool_columns)) ||
+          any(annuity_pool_columns < 0) ||
+          any(annuity_pool_columns > pool_count)) return(NULL)
+
+      start_of_tail <- prepared$start_of_tail
+      if (!is.numeric(start_of_tail) || length(start_of_tail) != 1L ||
+          is.na(start_of_tail) || !is.finite(start_of_tail) ||
+          !is.numeric(end_of_tail) || length(end_of_tail) != 1L ||
+          is.na(end_of_tail) || !is.finite(end_of_tail)) return(NULL)
+      last_orig_year <- prepared$last_orig_year
+      if (!is.numeric(last_orig_year) || length(last_orig_year) != 1L ||
+          is.na(last_orig_year) || !is.finite(last_orig_year)) return(NULL)
+      indices <- prepared$indices
+      if (is.null(indices)) return(NULL)
+      cal_years <- indices$Calendar_year
+      factors <- indices$Transition_factor
+      if (!is.numeric(cal_years) || !is.numeric(factors) ||
+          length(factors) != length(cal_years) ||
+          !is.null(names(factors))) return(NULL)
+      orig_match <- match(last_orig_year, cal_years)
+      future_years <- last_orig_year + seq_len(end_of_tail)
+      new_match <- match(future_years, cal_years)
+      if (is.na(orig_match) || anyNA(new_match)) return(NULL)
+      orig_factor <- factors[orig_match]
+      new_factors <- factors[new_match]
+      if (!is.finite(orig_factor) ||
+          !all(is.finite(new_factors))) return(NULL)
+      future_ratio <- as.numeric(new_factors / orig_factor)
+   } else {
+      future_payments <- matrix(numeric(0), 0L, 0L)
+      future_probs <- matrix(numeric(0), 0L, 0L)
+   }
+
+   list(
+      include_active_annuities = as.integer(include_active),
+      include_future_annuities = as.integer(include_future),
+      active_annuities_payments = active_payments,
+      active_annuities_probabilities = active_probs,
+      active_annuity_claim_index = active_claim_index,
+      future_annuities_payments = future_payments,
+      future_annuities_probabilities = future_probs,
+      future_annuity_ratio = future_ratio,
+      future_dev_year_since_large = dev_since_large
+   )
+}
+
+.sicr_annuity_cpp_precheck <- function(prepared) {
+   !is.null(.sicr_annuity_cpp_data(prepared))
+}
+
 .sicr_cpp_eligible <- function(prepared, n) {
    scalar_int <- function(x) {
       is.numeric(x) && length(x) == 1L && !is.na(x) &&
@@ -702,6 +841,11 @@ sicr <- function(n,
 
    if (isTRUE(prepared$include_ibnr)) {
       if (!.sicr_ibnr_cpp_precheck(prepared)) return(FALSE)
+   }
+
+   if (isTRUE(prepared$include_active_annuities) ||
+       isTRUE(prepared$include_future_annuities)) {
+      if (!.sicr_annuity_cpp_precheck(prepared)) return(FALSE)
    }
 
    TRUE
@@ -1055,7 +1199,6 @@ sicr <- function(n,
 
    engine <- getOption("sicr.engine", "cpp")
    use_cpp <- identical(engine, "cpp") &&
-      !include_active_annuities && !include_future_annuities &&
       !detailed_export &&
       .sicr_cpp_eligible(prepared, n)
 
@@ -1069,6 +1212,7 @@ sicr <- function(n,
    ##### ---------- SAMPLING ---------- #####
    if (use_cpp) {
       .sicr_engine_stats$cpp <- .sicr_engine_stats$cpp + 1L
+      annuity_data <- .sicr_annuity_cpp_data(prepared)
       if (include_reinsurance) {
          history_arg <- history
          xl_indices_arg <- xl_indices_per_claim
@@ -1151,7 +1295,17 @@ sicr <- function(n,
          xl_quota_factor = xl_quota_factor_arg,
          xl_y_history_end = xl_y_history_end_arg
       )
-      cpp_args <- c(cpp_args, ibnr_args)
+      cpp_args <- c(cpp_args, ibnr_args, annuity_data[c(
+         "include_active_annuities",
+         "active_annuities_payments",
+         "active_annuities_probabilities",
+         "active_annuity_claim_index",
+         "include_future_annuities",
+         "future_annuities_payments",
+         "future_annuities_probabilities",
+         "future_annuity_ratio",
+         "future_dev_year_since_large"
+      )])
       if (progress) {
          # One kernel call per realisation keeps the progress updates live;
          # the shared RNG stream is unchanged.
@@ -1167,6 +1321,12 @@ sicr <- function(n,
                                   c(cpp_args, list(n = 1L)))
             gross_accum <- gross_accum + cpp_result$gross_accum
             claim_accum <- claim_accum + cpp_result$claim_accum
+            if (include_active_annuities) {
+               active_accum <- active_accum + cpp_result$active_accum
+            }
+            if (include_future_annuities) {
+               future_accum <- future_accum + cpp_result$future_accum
+            }
             gross_results[realisation] <- cpp_result$gross_results[1]
             if (include_reinsurance) {
                reinsurance_xl_array <-
@@ -1193,6 +1353,12 @@ sicr <- function(n,
                                c(cpp_args, list(n = as.integer(n))))
          gross_accum <- cpp_result$gross_accum
          claim_accum <- cpp_result$claim_accum
+         if (include_active_annuities) {
+            active_accum <- cpp_result$active_accum
+         }
+         if (include_future_annuities) {
+            future_accum <- cpp_result$future_accum
+         }
          gross_results <- cpp_result$gross_results
          if (include_reinsurance) {
             reinsurance_xl_array <- cpp_result$reinsurance_xl_accum
