@@ -1276,36 +1276,41 @@ sicr <- function(n,
          )
       }
       cpp_args <- list(
-         claims_count = as.integer(claims_count),
-         end_of_tail = as.integer(end_of_tail),
-         start_of_tail = as.integer(start_of_tail),
-         number_of_reserve_classes = as.integer(number_of_reserve_classes),
-         pools_matrix = pools_as_matrix[[2]],
-         pool_lookup_start = as.numeric(pool_lookup_start),
-         pool_lookup_size = as.numeric(pool_lookup_size),
-         future_transition_factors = as.numeric(future_transition_factors),
-         used_columns = as.integer(used_columns),
-         initial_reserve_class = as.numeric(initial_reserve_class),
-         initial_dev_year = as.numeric(initial_dev_year),
-         include_reinsurance = as.integer(include_reinsurance),
-         history = history_arg,
-         xl_indices_per_claim = xl_indices_arg,
-         xl_priority = xl_priority_arg,
-         xl_limit = xl_limit_arg,
-         xl_quota_factor = xl_quota_factor_arg,
-         xl_y_history_end = xl_y_history_end_arg
+         known = list(
+            claims_count = as.integer(claims_count),
+            end_of_tail = as.integer(end_of_tail),
+            start_of_tail = as.integer(start_of_tail),
+            number_of_reserve_classes = as.integer(number_of_reserve_classes),
+            pools_matrix = pools_as_matrix[[2]],
+            pool_lookup_start = as.numeric(pool_lookup_start),
+            pool_lookup_size = as.numeric(pool_lookup_size),
+            future_transition_factors = as.numeric(future_transition_factors),
+            used_columns = as.integer(used_columns),
+            initial_reserve_class = as.numeric(initial_reserve_class),
+            initial_dev_year = as.numeric(initial_dev_year)
+         ),
+         xl = list(
+            include_reinsurance = as.integer(include_reinsurance),
+            history = history_arg,
+            xl_indices_per_claim = xl_indices_arg,
+            xl_priority = xl_priority_arg,
+            xl_limit = xl_limit_arg,
+            xl_quota_factor = xl_quota_factor_arg,
+            xl_y_history_end = xl_y_history_end_arg
+         ),
+         ibnr = ibnr_args,
+         annuities = annuity_data[c(
+            "include_active_annuities",
+            "active_annuities_payments",
+            "active_annuities_probabilities",
+            "active_annuity_claim_index",
+            "include_future_annuities",
+            "future_annuities_payments",
+            "future_annuities_probabilities",
+            "future_annuity_ratio",
+            "future_dev_year_since_large"
+         )]
       )
-      cpp_args <- c(cpp_args, ibnr_args, annuity_data[c(
-         "include_active_annuities",
-         "active_annuities_payments",
-         "active_annuities_probabilities",
-         "active_annuity_claim_index",
-         "include_future_annuities",
-         "future_annuities_payments",
-         "future_annuities_probabilities",
-         "future_annuity_ratio",
-         "future_dev_year_since_large"
-      )])
       if (progress) {
          # One kernel call per realisation keeps the progress updates live;
          # the shared RNG stream is unchanged.
