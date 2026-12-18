@@ -58,7 +58,8 @@ try {
   webR = new WebR({ baseUrl: base, repoUrl: new URL('repo/', location.href).href });
   await webR.init();
   $('status').textContent = 'Pakete werden geladen …';
-  await webR.installPackages(['sicr'], { quiet: true });
+  // zip braucht openxlsx2 zum Speichern von Excel-Dateien, führt es aber nur unter Suggests.
+  await webR.installPackages(['sicr', 'zip'], { quiet: true });
   await webR.evalRVoid('suppressPackageStartupMessages(library(sicr)); dir.create("daten", showWarnings = FALSE)');
   $('status').textContent = 'Bereit.';
   $('los').disabled = false; $('hochladen').disabled = false;
@@ -92,8 +93,9 @@ async function ausfuehren(code) {
         error = function(e) conditionMessage(e))
       list(fehler = .fehler, cpp = sicr:::.sicr_engine_stats$cpp - .c0,
         dateien = if (dir.exists("ergebnis")) list.files("ergebnis") else character())`,
-      { captureGraphics: { width: 800, height: 500 } });
-    for (const o of res.output) log(o.type === 'stdout' ? o.data : `${o.data}`, o.type === 'stdout' ? '' : 'fehler');
+      // captureConditions: false, damit Meldungen und Warnungen als Text (stderr) kommen, nicht als R-Objekte.
+      { captureConditions: false, captureGraphics: { width: 800, height: 500 } });
+    for (const o of res.output) log(String(o.data), o.type === 'stdout' ? '' : 'fehler');
     for (const img of res.images) {
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
       c.getContext('2d').drawImage(img, 0, 0); $('bilder').append(c);
@@ -120,7 +122,7 @@ async function ausfuehren(code) {
   } catch (e) {
     log('Fehler: ' + e, 'fehler'); $('status').textContent = 'Fehler.';
   } finally {
-    await shelter.purge(); $('los').disabled = false;
+    $('los').disabled = false; shelter.purge().catch(() => {});
   }
   return ok;
 }

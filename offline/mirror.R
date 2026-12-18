@@ -1,6 +1,6 @@
 # Rscript offline/mirror.R <eigenes contrib> <ziel-contrib> <quell-contrib-url>
 # Legt ein webR-Paketverzeichnis an: das eigene wasm-Paket plus alle seine Abhängigkeiten (Depends, Imports,
-# rekursiv) aus dem Quellverzeichnis, damit webR offline installieren kann. Basis-Pakete bringt webR selbst mit.
+# rekursiv) aus dem Quellverzeichnis, dazu zip (openxlsx2 braucht es zum Speichern, führt es aber nur unter Suggests), damit webR offline installieren kann. Basis-Pakete bringt webR selbst mit.
 a <- commandArgs(TRUE)
 eigen <- normalizePath(a[1]); ziel <- a[2]; quelle <- sub("/$", "", a[3])
 dir.create(ziel, recursive = TRUE, showWarnings = FALSE)
@@ -8,7 +8,9 @@ paket <- read.dcf(file.path(eigen, "PACKAGES"))[1, "Package"]
 # Nur der Duplikat-Filter: der R_version-Filter würde gegen das R des CI-Rechners prüfen, nicht gegen webR.
 info <- available.packages(contriburl = c(paste0("file://", eigen), quelle), filters = "duplicates")
 basis <- rownames(installed.packages(priority = "base"))
-deps <- tools::package_dependencies(paket, db = info, which = c("Depends", "Imports"), recursive = TRUE)[[1]]
+deps <- unique(unlist(tools::package_dependencies(c(paket, "zip"), db = info, which = c("Depends", "Imports"),
+  recursive = TRUE)))
+deps <- c(deps, "zip")
 deps <- setdiff(deps, c(basis, "R"))
 fehlt <- setdiff(deps, rownames(info))
 if (length(fehlt)) stop("nicht im Quellverzeichnis: ", paste(fehlt, collapse = ", "))
