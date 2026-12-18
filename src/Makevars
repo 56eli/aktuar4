@@ -1,1 +1,8 @@
 PKG_CXXFLAGS = -ffp-contract=off
+
+all: $(SHLIB)
+
+# webR baut Pakete mit -Oz (klein statt schnell); das macht den Kern im Browser ~3x langsamer.
+# -O2 am Ende gewinnt. Nativ ist -O2 ohnehin der R-Standard, dort ändert sich nichts.
+sim_kern.o: sim_kern.cpp
+	$(CXX) $(ALL_CPPFLAGS) $(ALL_CXXFLAGS) -O2 -c sim_kern.cpp -o $@

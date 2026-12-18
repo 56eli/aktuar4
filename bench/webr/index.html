@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>sicr in webR</title>
+<!-- Lädt webR 0.6.1 (wie /sicr), installiert sicr aus ./repo (Artefakt webr-repo) und führt run.R aus. --><pre id="out">start</pre>
+<script type="module">
+const out = document.getElementById('out');
+const log = (s) => { out.textContent += '\n' + s; console.log(s); };
+try {
+  const { WebR } = await import('https://webr.r-wasm.org/v0.6.1/webr.mjs');
+  const webR = new WebR({ baseUrl: 'https://webr.r-wasm.org/v0.6.1/' });
+  await webR.init();
+  const t0 = performance.now();
+  await webR.installPackages(['sicr'], { repos: [location.origin + '/repo', 'https://repo.r-wasm.org/'], quiet: true });
+  log('install_ms=' + Math.round(performance.now() - t0));
+  const code = await (await fetch('run.R')).text();
+  const shelter = await new webR.Shelter();
+  const res = await shelter.captureR(code, { withAutoprint: true });
+  for (const o of res.output) log(o.type + ': ' + o.data);
+  log('DONE');
+} catch (e) { log('ERROR ' + e); }
+</script>
