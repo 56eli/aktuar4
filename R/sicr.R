@@ -446,6 +446,177 @@ sicr <- function(n,
 .sicr_engine_stats$cpp <- 0L
 .sicr_engine_stats$r <- 0L
 
+# Validate and flatten IBNR inputs for the C++ kernel; NULL means fall back
+# to the unchanged R engine.
+.sicr_ibnr_cpp_data <- function(prepared) {
+   scalar_int <- function(x) {
+      is.numeric(x) && length(x) == 1L && !is.na(x) &&
+         is.finite(x) && x == floor(x)
+   }
+   claims_count <- prepared$claims_count
+   ibnr_count <- prepared$ibnr_count
+   if (!scalar_int(claims_count) || claims_count < 1) return(NULL)
+   if (!scalar_int(ibnr_count) || ibnr_count < 1) return(NULL)
+
+   hist_dev_years_count <- prepared$hist_dev_years_count
+   dev_years_count <- prepared$dev_years_count
+   if (!scalar_int(hist_dev_years_count) || hist_dev_years_count < 1) {
+      return(NULL)
+   }
+   if (!scalar_int(dev_years_count) ||
+       dev_years_count != hist_dev_years_count + 250) return(NULL)
+   first_orig_year <- prepared$first_orig_year
+   if (!scalar_int(first_orig_year)) return(NULL)
+
+   history <- prepared$history
+   if (!is.matrix(history) || !is.double(history) ||
+       nrow(history) != claims_count ||
+       ncol(history) != hist_dev_years_count ||
+       !all(is.finite(history))) return(NULL)
+
+   ibnr_list <- prepared$ibnr_list
+   if (is.null(ibnr_list) || NROW(ibnr_list) != ibnr_count) return(NULL)
+   origin_years <- ibnr_list$Origin_year
+   dev_years <- ibnr_list$Dev_year_of_growing_large
+   if (!is.numeric(origin_years) || length(origin_years) != ibnr_count ||
+       !all(is.finite(origin_years))) return(NULL)
+   if (!is.numeric(dev_years) || length(dev_years) != ibnr_count ||
+       !all(is.finite(dev_years)) ||
+       any(dev_years != floor(dev_years))) return(NULL)
+
+   leading_zeros <- origin_years - first_orig_year + dev_years - 1
+   if (!all(is.finite(leading_zeros)) ||
+       any(leading_zeros != floor(leading_zeros)) ||
+       any(leading_zeros < 1) ||
+       any(leading_zeros > dev_years_count)) return(NULL)
+
+   ibnr_pools <- prepared$ibnr_pools
+   if (!is.list(ibnr_pools)) return(NULL)
+   pool_indices <- dev_years - 1
+   if (any(pool_indices < 1) ||
+       any(pool_indices > length(ibnr_pools))) return(NULL)
+   pool_indices <- as.integer(pool_indices)
+
+   large_claims_list <- prepared$large_claims_list
+   claim_origins <- large_claims_list$Origin_year
+   if (!is.numeric(claim_origins) ||
+       length(claim_origins) < claims_count ||
+       !all(is.finite(claim_origins[seq_len(claims_count)]))) return(NULL)
+   claim_origins <- claim_origins[seq_len(claims_count)]
+
+   pools <- vector("list", ibnr_count)
+   pool_lengths <- integer(ibnr_count)
+   for (row in seq_len(ibnr_count)) {
+      pool <- ibnr_pools[[pool_indices[row]]]
+      if (is.null(pool) || !is.numeric(pool) || length(pool) < 1L ||
+          anyNA(pool) || any(!is.finite(pool)) ||
+          any(pool != floor(pool)) ||
+          any(pool < 1) || any(pool > claims_count)) return(NULL)
+      pool <- as.integer(pool)
+      shifts <- origin_years[row] - claim_origins[pool]
+      if (!all(is.finite(shifts)) || any(shifts != floor(shifts)) ||
+          any(shifts < 0)) return(NULL)
+      pools[[row]] <- pool
+      pool_lengths[row] <- length(pool)
+   }
+   pool_starts <- cumsum(c(1L, pool_lengths))[seq_len(ibnr_count)]
+   pool_flat <- unlist(pools, use.names = FALSE)
+   storage.mode(pool_flat) <- "integer"
+
+   indices <- prepared$indices
+   if (is.null(indices)) return(NULL)
+   calendar_years <- indices$Calendar_year
+   transition_factors <- indices$Transition_factor
+   if (!is.numeric(calendar_years) || length(calendar_years) < 1L ||
+       anyNA(calendar_years) || any(!is.finite(calendar_years)) ||
+       any(calendar_years != floor(calendar_years)) ||
+       anyDuplicated(calendar_years) ||
+       !is.numeric(transition_factors) ||
+       length(transition_factors) != length(calendar_years) ||
+       !is.null(names(transition_factors))) return(NULL)
+   cal_range <- range(calendar_years)
+   if (length(calendar_years) !=
+       cal_range[2] - cal_range[1] + 1) return(NULL)
+   factor_offset <- as.numeric(cal_range[1])
+   max_factor_year <- as.numeric(cal_range[2])
+   ordered_factors <- transition_factors[order(calendar_years)]
+
+   # Scaling only touches columns after the row's shift; those span
+   # first_orig_year .. first_orig_year - 1 + D for every active row.
+   needs_factors <- FALSE
+   for (row in seq_len(ibnr_count)) {
+      shifts <- origin_years[row] - claim_origins[pools[[row]]]
+      if (any(shifts < dev_years_count)) {
+         needs_factors <- TRUE
+         break
+      }
+   }
+   if (needs_factors) {
+      last_needed_year <- first_orig_year - 1 + dev_years_count
+      if (factor_offset > first_orig_year ||
+          max_factor_year < last_needed_year) return(NULL)
+      first_index <- as.integer(first_orig_year - factor_offset) + 1L
+      last_index <- as.integer(last_needed_year - factor_offset) + 1L
+      if (!all(is.finite(
+         ordered_factors[seq.int(first_index, last_index)]))) return(NULL)
+   }
+
+   if (isTRUE(prepared$include_reinsurance)) {
+      ibnr_xl <- prepared$ibnr_xl_indices_per_claim
+      if (!is.matrix(ibnr_xl) || !is.double(ibnr_xl) ||
+          nrow(ibnr_xl) != ibnr_count ||
+          ncol(ibnr_xl) != dev_years_count ||
+          !all(is.finite(ibnr_xl)) ||
+          !all(ibnr_xl > 0)) return(NULL)
+      reinsurance <- prepared$reinsurance
+      if (is.null(reinsurance)) return(NULL)
+      origin_match <- match(origin_years, reinsurance$Origin_year)
+      if (anyNA(origin_match)) return(NULL)
+      priority <- reinsurance$Priority[origin_match]
+      limit <- reinsurance$Limit[origin_match]
+      quota_share <- reinsurance$Quota_share[origin_match]
+      if (!is.numeric(priority) || !is.numeric(limit) ||
+          !is.numeric(quota_share) ||
+          length(priority) != ibnr_count ||
+          length(limit) != ibnr_count ||
+          length(quota_share) != ibnr_count ||
+          !all(is.finite(priority)) ||
+          !all(is.finite(limit)) ||
+          !all(is.finite(quota_share))) return(NULL)
+      quota_factor <- 1 - quota_share
+      if (!all(is.finite(quota_factor))) return(NULL)
+   } else {
+      ibnr_xl <- matrix(numeric(0), 0L, 0L)
+      priority <- numeric(0)
+      limit <- numeric(0)
+      quota_factor <- numeric(0)
+   }
+
+   list(
+      ibnr_count = as.integer(ibnr_count),
+      hist_dev_years_count = as.integer(hist_dev_years_count),
+      dev_years_count = as.integer(dev_years_count),
+      ibnr_origin_years = as.numeric(origin_years),
+      claims_origin_years = as.numeric(claim_origins),
+      ibnr_pool_indices = as.integer(pool_flat),
+      ibnr_pool_start = as.integer(pool_starts),
+      ibnr_pool_length = as.integer(pool_lengths),
+      ibnr_leading_zeros = as.numeric(leading_zeros),
+      first_orig_year = as.numeric(first_orig_year),
+      all_transition_factors = as.numeric(ordered_factors),
+      transition_factor_offset = as.numeric(factor_offset),
+      ibnr_xl_indices_per_claim = ibnr_xl,
+      ibnr_xl_priority = as.numeric(priority),
+      ibnr_xl_limit = as.numeric(limit),
+      ibnr_xl_quota_factor = as.numeric(quota_factor)
+   )
+}
+
+.sicr_ibnr_cpp_precheck <- function(prepared) {
+   if (!identical(RNGkind()[3], "Rejection")) return(FALSE)
+   !is.null(.sicr_ibnr_cpp_data(prepared))
+}
+
 .sicr_cpp_eligible <- function(prepared, n) {
    scalar_int <- function(x) {
       is.numeric(x) && length(x) == 1L && !is.na(x) &&
@@ -527,6 +698,10 @@ sicr <- function(n,
          if (!is.numeric(value) || length(value) != claims_count ||
              !all(is.finite(value))) return(FALSE)
       }
+   }
+
+   if (isTRUE(prepared$include_ibnr)) {
+      if (!.sicr_ibnr_cpp_precheck(prepared)) return(FALSE)
    }
 
    TRUE
@@ -881,7 +1056,7 @@ sicr <- function(n,
    engine <- getOption("sicr.engine", "cpp")
    use_cpp <- identical(engine, "cpp") &&
       !include_active_annuities && !include_future_annuities &&
-      !include_ibnr && !detailed_export &&
+      !detailed_export &&
       .sicr_cpp_eligible(prepared, n)
 
    set.seed(seed)
@@ -902,12 +1077,59 @@ sicr <- function(n,
          xl_quota_factor_arg <- xl_state$quota_factor
          xl_y_history_end_arg <- xl_state$y_history_end
       } else {
-         history_arg <- matrix(numeric(0), 0L, 0L)
+         history_arg <- if (include_ibnr) {
+            history
+         } else {
+            matrix(numeric(0), 0L, 0L)
+         }
          xl_indices_arg <- matrix(numeric(0), 0L, 0L)
          xl_priority_arg <- numeric(0)
          xl_limit_arg <- numeric(0)
          xl_quota_factor_arg <- numeric(0)
          xl_y_history_end_arg <- numeric(0)
+      }
+      if (include_ibnr) {
+         ibnr_data <- .sicr_ibnr_cpp_data(prepared)
+         ibnr_args <- list(
+            include_ibnr = 1L,
+            ibnr_count = ibnr_data$ibnr_count,
+            hist_dev_years_count = ibnr_data$hist_dev_years_count,
+            dev_years_count = ibnr_data$dev_years_count,
+            ibnr_origin_years = ibnr_data$ibnr_origin_years,
+            claims_origin_years = ibnr_data$claims_origin_years,
+            ibnr_pool_indices = ibnr_data$ibnr_pool_indices,
+            ibnr_pool_start = ibnr_data$ibnr_pool_start,
+            ibnr_pool_length = ibnr_data$ibnr_pool_length,
+            ibnr_leading_zeros = ibnr_data$ibnr_leading_zeros,
+            first_orig_year = ibnr_data$first_orig_year,
+            all_transition_factors = ibnr_data$all_transition_factors,
+            transition_factor_offset = ibnr_data$transition_factor_offset,
+            ibnr_xl_indices_per_claim =
+               ibnr_data$ibnr_xl_indices_per_claim,
+            ibnr_xl_priority = ibnr_data$ibnr_xl_priority,
+            ibnr_xl_limit = ibnr_data$ibnr_xl_limit,
+            ibnr_xl_quota_factor = ibnr_data$ibnr_xl_quota_factor
+         )
+      } else {
+         ibnr_args <- list(
+            include_ibnr = 0L,
+            ibnr_count = 0L,
+            hist_dev_years_count = 0L,
+            dev_years_count = 250L,
+            ibnr_origin_years = numeric(0),
+            claims_origin_years = numeric(0),
+            ibnr_pool_indices = integer(0),
+            ibnr_pool_start = integer(0),
+            ibnr_pool_length = integer(0),
+            ibnr_leading_zeros = numeric(0),
+            first_orig_year = 0,
+            all_transition_factors = numeric(0),
+            transition_factor_offset = 0,
+            ibnr_xl_indices_per_claim = matrix(numeric(0), 0L, 0L),
+            ibnr_xl_priority = numeric(0),
+            ibnr_xl_limit = numeric(0),
+            ibnr_xl_quota_factor = numeric(0)
+         )
       }
       cpp_args <- list(
          claims_count = as.integer(claims_count),
@@ -929,6 +1151,7 @@ sicr <- function(n,
          xl_quota_factor = xl_quota_factor_arg,
          xl_y_history_end = xl_y_history_end_arg
       )
+      cpp_args <- c(cpp_args, ibnr_args)
       if (progress) {
          # One kernel call per realisation keeps the progress updates live;
          # the shared RNG stream is unchanged.
@@ -951,6 +1174,14 @@ sicr <- function(n,
                reinsurance_results[realisation] <-
                   cpp_result$reinsurance_results[1]
             }
+            if (include_ibnr) {
+               ibnr_array <- ibnr_array + cpp_result$ibnr_sum
+               if (include_reinsurance) {
+                  ibnr_reinsurance_xl_array <-
+                     ibnr_reinsurance_xl_array +
+                     cpp_result$ibnr_reinsurance_xl_sum
+               }
+            }
          }
          gross_accum <- gross_accum / n
          claim_accum <- claim_accum / n
@@ -966,6 +1197,13 @@ sicr <- function(n,
          if (include_reinsurance) {
             reinsurance_xl_array <- cpp_result$reinsurance_xl_accum
             reinsurance_results <- cpp_result$reinsurance_results
+         }
+         if (include_ibnr) {
+            ibnr_array <- cpp_result$ibnr_sum
+            if (include_reinsurance) {
+               ibnr_reinsurance_xl_array <-
+                  cpp_result$ibnr_reinsurance_xl_sum
+            }
          }
       }
    } else {

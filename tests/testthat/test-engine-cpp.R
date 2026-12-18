@@ -104,9 +104,18 @@ full_args <- c(full_min_args, list(
    mortality = mortality_xmpl,
    reinsurance = reinsurance_xmpl))
 
+full_ibnr_args <- c(full_min_args, list(
+   exposure = exposure_xmpl,
+   years_for_ibnr_pools = 2014:2023))
+
 reinsurance_envelope_args <- c(
    full_envelope_args,
    list(reinsurance = reinsurance_xmpl))
+
+biting_reinsurance <- reinsurance_xmpl
+biting_reinsurance$Priority <- 0
+biting_reinsurance$Limit <- 5e5
+biting_reinsurance$Quota_share <- 0.3
 
 test_that("cpp engine matches R engine for minimal known claims", {
    for (seed in c(12345, 42)) {
@@ -217,28 +226,137 @@ test_that("cpp engine summary text matches R engine", {
    expect_identical(cpp$seed, r$seed)
 })
 
+test_that("cpp engine matches R engine for IBNR with and without reinsurance", {
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   cases <- list(
+      without_reinsurance = full_ibnr_args,
+      with_reinsurance = c(full_ibnr_args,
+                           list(reinsurance = reinsurance_xmpl)))
+   for (args in cases) {
+      for (seed in c(12345, 42)) {
+         for (n in c(1, 5)) {
+            stats_env$cpp <- 0L
+            r <- run_engine("r", args, n = n, seed = seed)
+            cpp <- run_engine("cpp", args, n = n, seed = seed)
+            expect_gt(stats_env$cpp, 0L)
+            expect_gt(NROW(attr(cpp$result, "ibnr_list")), 0L)
+            claims_n <- NROW(large_claims_list)
+            expect_true(any(
+               cpp$result[(claims_n + 1):dim(cpp$result)[1], , 1] != 0))
+            expect_equal(cpp$result, r$result, tolerance = 1e-12)
+            expect_identical(dimnames(cpp$result), dimnames(r$result))
+            expect_identical(attr(cpp$result, "ibnr_list"),
+                             attr(r$result, "ibnr_list"))
+            expect_identical(names(attributes(cpp$result)),
+                             names(attributes(r$result)))
+            expect_identical(cpp$seed, r$seed)
+         }
+      }
+   }
+})
+
+test_that("cpp engine matches R engine for IBNR with biting XL reinsurance", {
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   args <- c(full_ibnr_args, list(reinsurance = biting_reinsurance))
+   for (seed in c(12345, 42)) {
+      for (n in c(1, 5)) {
+         stats_env$cpp <- 0L
+         r <- run_engine("r", args, n = n, seed = seed)
+         cpp <- run_engine("cpp", args, n = n, seed = seed)
+         expect_gt(stats_env$cpp, 0L)
+         expect_equal(cpp$result, r$result, tolerance = 1e-12)
+         expect_identical(dimnames(cpp$result), dimnames(r$result))
+         expect_identical(attr(cpp$result, "ibnr_list"),
+                          attr(r$result, "ibnr_list"))
+         expect_identical(cpp$seed, r$seed)
+      }
+   }
+})
+
 test_that("cpp reinsurance progress branch matches R engine", {
-   run_progress <- function(engine) {
+   run_progress <- function(engine, args) {
       old <- options(sicr.engine = engine)
       on.exit(options(old), add = TRUE)
       set.seed(999)
       capture.output(result <- do.call(sicr, c(
-         reinsurance_envelope_args,
+         args,
          list(n = 2, seed = 12345, progress = TRUE, summary = FALSE))))
       list(result = result, seed = .Random.seed)
    }
-   r <- run_progress("r")
-   cpp <- run_progress("cpp")
+   r <- run_progress("r", reinsurance_envelope_args)
+   cpp <- run_progress("cpp", reinsurance_envelope_args)
    expect_equal(cpp$result, r$result, tolerance = 1e-10)
+   expect_identical(cpp$seed, r$seed)
+
+   ibnr_args <- c(full_ibnr_args, list(reinsurance = reinsurance_xmpl))
+   r <- run_progress("r", ibnr_args)
+   cpp <- run_progress("cpp", ibnr_args)
+   expect_equal(cpp$result, r$result, tolerance = 1e-12)
    expect_identical(cpp$seed, r$seed)
 })
 
-test_that("outside the stage-1 envelope cpp setting falls back identically", {
+test_that("outside the stage-3 envelope cpp setting falls back identically", {
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   stats_env$cpp <- 0L
    r <- run_engine("r", full_args, n = 2, seed = 12345)
    cpp <- run_engine("cpp", full_args, n = 2, seed = 12345)
+   expect_identical(stats_env$cpp, 0L)
    expect_identical(cpp$result, r$result)
    expect_identical(cpp$seed, r$seed)
    expect_identical(cpp, r)
+})
+
+test_that("cpp engine falls back for non-Rejection sample.kind", {
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   old_kind <- RNGkind()
+   on.exit(suppressWarnings(RNGkind(kind = old_kind[1],
+                                    normal.kind = old_kind[2],
+                                    sample.kind = old_kind[3])),
+           add = TRUE)
+   suppressWarnings(RNGkind(sample.kind = "Rounding"))
+   args <- c(full_ibnr_args, list(reinsurance = reinsurance_xmpl))
+   stats_env$cpp <- 0L
+   r <- run_engine("r", args, n = 2, seed = 12345)
+   cpp <- run_engine("cpp", args, n = 2, seed = 12345)
+   expect_identical(stats_env$cpp, 0L)
+   expect_identical(cpp$result, r$result)
+   expect_identical(cpp$seed, r$seed)
+   expect_identical(cpp, r)
+})
+
+test_that("IBNR precheck rejects invalid pools, shifts and calendar years", {
+   prep <- sicr:::.sicr_prepare(
+      large_claims_list = large_claims_list,
+      first_orig_year = 1989,
+      last_orig_year = 2023,
+      pools = pools,
+      indices = indices_xmpl,
+      history = history,
+      exposure = exposure_xmpl,
+      years_for_ibnr_pools = 2014:2023,
+      reinsurance = reinsurance_xmpl)
+   expect_true(sicr:::.sicr_ibnr_cpp_precheck(prep))
+   expect_true(sicr:::.sicr_cpp_eligible(prep, 1))
+
+   prep_empty <- prep
+   first_dev <- prep$ibnr_list$Dev_year_of_growing_large[1]
+   prep_empty$ibnr_pools[[first_dev - 1L]] <- integer(0)
+   expect_false(sicr:::.sicr_ibnr_cpp_precheck(prep_empty))
+   expect_false(sicr:::.sicr_cpp_eligible(prep_empty, 1))
+
+   prep_shift <- prep
+   pool <- prep$ibnr_pools[[first_dev - 1L]]
+   member <- pool[1]
+   prep_shift$large_claims_list$Origin_year[member] <-
+      prep$ibnr_list$Origin_year[1] + 1
+   expect_false(sicr:::.sicr_ibnr_cpp_precheck(prep_shift))
+   expect_false(sicr:::.sicr_cpp_eligible(prep_shift, 1))
+
+   prep_cal <- prep
+   prep_cal$indices <- prep_cal$indices[
+      prep_cal$indices$Calendar_year != 2020L, , drop = FALSE]
+   expect_false(sicr:::.sicr_ibnr_cpp_precheck(prep_cal))
+   expect_false(sicr:::.sicr_cpp_eligible(prep_cal, 1))
 })
 
 test_that("cpp engine counter records only envelope dispatches", {

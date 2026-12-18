@@ -44,6 +44,48 @@ known_args <- list(
 
 reinsurance_args <- c(known_args, list(reinsurance = reinsurance_xmpl))
 
+full_extended_claims_data <- prepare_data(
+   claims_data = claims_data_xmpl,
+   indices = indices_xmpl,
+   threshold = 400000,
+   first_orig_year = 1989,
+   last_orig_year = 2023,
+   expected_year_of_growing_large = 3,
+   reserve_classes = c(1, 200001, 400001, 700001, 1400001),
+   pool_of_annuities = pool_of_annuities_xmpl)
+
+full_pools <- generate_pools(
+   extended_claims_data = full_extended_claims_data,
+   reserve_classes = c(1, 200001, 400001, 700001, 1400001),
+   years_for_pools = 2014:2023,
+   start_of_tail = 17,
+   end_of_tail = 50,
+   lower_outlier_limit = -Inf,
+   upper_outlier_limit = Inf,
+   pool_of_annuities = pool_of_annuities_xmpl)
+
+full_large_claims_list <- generate_claims_list(
+   extended_claims_data = full_extended_claims_data,
+   first_orig_year = 1989,
+   last_orig_year = 2023)
+
+full_history <- generate_history_per_claim(
+   data = full_extended_claims_data,
+   column = "Cl_payment_cal",
+   first_orig_year = 1989,
+   last_orig_year = 2023)
+
+ibnr_reinsurance_args <- list(
+   large_claims_list = full_large_claims_list,
+   first_orig_year = 1989,
+   last_orig_year = 2023,
+   pools = full_pools,
+   indices = indices_xmpl,
+   history = full_history,
+   exposure = exposure_xmpl,
+   years_for_ibnr_pools = 2014:2023,
+   reinsurance = reinsurance_xmpl)
+
 run_case <- function(label, case_args) {
    run_sicr <- function(engine) {
       old <- options(sicr.engine = engine)
@@ -87,3 +129,4 @@ run_case <- function(label, case_args) {
 
 run_case("Known claims", known_args)
 run_case("Known claims + XL reinsurance", reinsurance_args)
+run_case("IBNR + XL reinsurance", ibnr_reinsurance_args)
