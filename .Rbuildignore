@@ -8,3 +8,5 @@
 ^doc$
 ^Meta$
 ^benchmarks$
+^src/.*\.o$
+^src/.*\.so$

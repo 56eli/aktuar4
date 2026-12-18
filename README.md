@@ -6,7 +6,58 @@ schreibt die Simulationsschleife von `sicr()` in C++ neu. Arbeitsauftrag:
 gleicher Seed, gleiche simulierte Schadenverläufe; Ergebnisse weichen nur in der Rundung ab (Toleranz statt
 Bitgleichheit).
 
-Stand: Import von aktuar3 `f5a48ed` mit voller Historie; der C++-Kern folgt in den nächsten PRs.
+Der C++-Kern ist Standard. `options(sicr.engine = "r")` schaltet auf die unveränderte R-Rechnung von aktuar3
+zurück. Fälle, die der Kern nicht abdeckt (`detailed_export = TRUE` oder ungewöhnliche Eingaben), rechnet sicr
+automatisch in R.
+
+## Messung: Legacy sicr, aktuar3 und aktuar4 im Vergleich
+
+Gerechnet wurde `sicr()` mit dem vollen Beispieldatensatz des Pakets: bekannte Großschäden, aktive und künftige
+Renten, IBNR, XL- und Quotenrückversicherung, Seed 12345. Gemessen am 18.12.2026 (UTC) auf br1 (2 Kerne ARM Neoverse-N1,
+R 4.3.3), jeder Lauf einzeln auf einem Kern.
+
+| Simulationen | Legacy sicr 1.1.1 | aktuar3 (optimiertes R) | aktuar4 (C++) |
+|---:|---:|---:|---:|
+| 1.000 | 2 Min. 53 s | 53 s | 4,2 s |
+| 10.000 | 28 Min. 30 s | 8 Min. 5 s | 38 s |
+| je Simulation (bei 10.000) | 171 ms | 48 ms | 3,8 ms |
+
+aktuar4 ist damit etwa **45-mal schneller als Legacy sicr** und etwa **13-mal schneller als aktuar3**.
+
+**Ergebnisse:** Alle drei Varianten liefern bei gleichem Seed dieselben Werte:
+
+| | 1.000 Simulationen | 10.000 Simulationen |
+|---|---:|---:|
+| Brutto-Best-Estimate | 124.307.245,65 € | 124.430.536,13 € |
+| Rückversicherung (Best Estimate) | 47.391.505,07 € | 47.397.332,16 € |
+| Standardfehler brutto / XL | 0,20 % / 0,80 % | 0,06 % / 0,26 % |
+
+- **Legacy und aktuar3** sind bitgleich.
+- **aktuar4** weicht davon in keiner Summe um einen Cent ab. Die größte Abweichung in einer einzelnen Zelle der
+  Ausgabe beträgt 6·10⁻¹⁶ des größten Werts, also reine Rundung.
+- **Größenordnung der Rundung:** Der Unterschied zwischen 1.000 und 10.000 Simulationen (0,1 % brutto) ist
+  Zufallsschwankung der Simulation. Er ist um viele Größenordnungen größer als die Rundung des C++-Kerns.
+
+**Warum der C++-Kern gleich rechnet:** Er zieht die Zufallszahlen aus dem Generator von R, in derselben
+Reihenfolge wie die R-Rechnung. Der Zustand `.Random.seed` nach dem Lauf ist bei beiden gleich; die Tests prüfen das.
+
+**Abweichung durch Rundung:** Ergebnisse dürfen von der R-Rechnung abweichen, solange es nur Rundung ist.
+
+- **Schwelle:** Der Eigentümer hält eine Abweichung von 1 € je 10.000 € für akzeptabel (relativ 10⁻⁴).
+- **Tests:** Sie verlangen eine viel engere Toleranz von 10⁻¹². Das ist keine fachliche Anforderung. So fallen
+  echte Fehler auf, etwa eine falsche Formel oder eine verschobene Zufallszahl.
+
+**Einordnung der Messung:**
+- Die Zeiten enthalten die Datenaufbereitung in `sicr()` und die Ausgabe der Zusammenfassung.
+- Bei kleinen Läufen überwiegt dieser feste Anteil: Bei 20 Simulationen braucht aktuar4 16 ms je Simulation.
+
+Skripte und Rohdaten liegen in [`benchmarks/aktuar4/`](benchmarks/aktuar4/):
+- `run.R`: ein Lauf.
+- `plan.sh`: alle sechs Läufe.
+- `compare.R`: der Vergleich der Ausgaben.
+- `out/`: Zeiten, Zusammenfassungen und Vergleich.
+
+Mikrovergleich je Baustein: `Rscript bench/engine.R 100`.
 
 
 # sicr

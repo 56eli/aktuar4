@@ -135,6 +135,8 @@ test_that("sicr works with only one future ibnr claim", {
 })
 
 test_that("sicr golden outputs and RNG streams match the 1.1.1 baseline", {
+   old <- options(sicr.engine = "r")
+   on.exit(options(old), add = TRUE)
    full_args <- list(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,
@@ -232,6 +234,8 @@ test_that("sicr progress output is finite and does not change results", {
 })
 
 test_that("sicr summary output matches the 1.1.1 baseline", {
+   old <- options(sicr.engine = "r")
+   on.exit(options(old), add = TRUE)
    full_args <- list(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,
@@ -258,6 +262,8 @@ test_that("sicr summary output matches the 1.1.1 baseline", {
 
 
 test_that("sicr restructured simulation loop matches the 1.1.1 baseline", {
+   old <- options(sicr.engine = "r")
+   on.exit(options(old), add = TRUE)
    full_args <- list(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,
@@ -330,6 +336,8 @@ test_that("sicr restructured simulation loop matches the 1.1.1 baseline", {
 })
 
 test_that("sicr_series golden outputs and RNG streams match the 1.1.1 baseline", {
+   old <- options(sicr.engine = "r")
+   on.exit(options(old), add = TRUE)
    min_args <- list(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,
@@ -413,6 +421,8 @@ test_that("sicr_series golden outputs and RNG streams match the 1.1.1 baseline",
 })
 
 test_that("sicr_series handles empty, duplicated and unknown columns unchanged", {
+   old <- options(sicr.engine = "r")
+   on.exit(options(old), add = TRUE)
    min_args <- list(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,
@@ -535,6 +545,8 @@ test_that("sicr_series requests detailed_export only for detail columns", {
 })
 
 test_that("sicr_series keeps setup warning count and results per realisation", {
+   old <- options(sicr.engine = "r")
+   on.exit(options(old), add = TRUE)
    pools_bad <- pools
    attr(pools_bad, "index_year") <- attr(pools, "index_year") + 1L
    args <- list(
@@ -637,6 +649,8 @@ test_that("sicr_series keeps setup warning count and results per realisation", {
 })
 
 test_that("sicr setup warnings keep the caller conditionCall", {
+   old <- options(sicr.engine = "r")
+   on.exit(options(old), add = TRUE)
    pools_bad <- pools
    attr(pools_bad, "index_year") <- attr(pools, "index_year") + 1L
    warnings <- list()
@@ -722,6 +736,8 @@ test_that("data path golden outputs match the 1.1.1 baseline", {
 })
 
 test_that("aktuar2-derived fast paths and fallbacks match the 1.1.1 baseline", {
+   old <- options(sicr.engine = "r")
+   on.exit(options(old), add = TRUE)
    prep_full <- sicr:::.sicr_prepare(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,
@@ -869,6 +885,8 @@ test_that("aktuar2-derived fast paths and fallbacks match the 1.1.1 baseline", {
 })
 
 test_that("sicr Schritt-2-Schnellpfade: Golden- und RNG-Nachweise fuer n=5 und Schichtvarianten", {
+   old <- options(sicr.engine = "r")
+   on.exit(options(old), add = TRUE)
    full_args <- list(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,
@@ -957,6 +975,8 @@ test_that("sicr Schritt-2-Schnellpfade: Golden- und RNG-Nachweise fuer n=5 und S
 })
 
 test_that("sicr Schritt-2-Fallback: NA-Transition_factor fuellt Schicht 6/2 voll", {
+   old <- options(sicr.engine = "r")
+   on.exit(options(old), add = TRUE)
    no_ibnr_idx <- which(large_claims_list$Dev_year_of_growing_large == 1)
    prep_na <- sicr:::.sicr_prepare(
       large_claims_list = large_claims_list[no_ibnr_idx, , drop = FALSE],
@@ -986,6 +1006,8 @@ test_that("sicr Schritt-2-Fallback: NA-Transition_factor fuellt Schicht 6/2 voll
 })
 
 test_that("sicr Schritt-2-Fallback: nicht-finite/negative Quota_share exakt", {
+   old <- options(sicr.engine = "r")
+   on.exit(options(old), add = TRUE)
    prep_full <- sicr:::.sicr_prepare(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,

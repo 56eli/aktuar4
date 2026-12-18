@@ -1,0 +1,16 @@
+n = 1000: legacy == aktuar3 bitgleich: TRUE; max. Zellabweichung aktuar4 (relativ zum groessten Wert): 5.06e-16
+  Gross_sum                    legacy      124307245.65  aktuar4      124307245.65  rel. Abw. 0.0e+00
+  Reinsurance_sum              legacy       47391505.07  aktuar4       47391505.07  rel. Abw. 0.0e+00
+  Claim_payments               legacy       92526982.95  aktuar4       92526982.95  rel. Abw. 0.0e+00
+  Active_annuities_payments    legacy        8883475.48  aktuar4        8883475.48  rel. Abw. 0.0e+00
+  Future_annuities_payments    legacy        3987327.61  aktuar4        3987327.61  rel. Abw. 0.0e+00
+  Reinsurance_xl               legacy       10187822.38  aktuar4       10187822.38  rel. Abw. 1.8e-16
+  Reinsurance_quota_share      legacy       37203682.69  aktuar4       37203682.69  rel. Abw. 0.0e+00
+n = 10000: legacy == aktuar3 bitgleich: TRUE; max. Zellabweichung aktuar4 (relativ zum groessten Wert): 6.09e-16
+  Gross_sum                    legacy      124430536.13  aktuar4      124430536.13  rel. Abw. 0.0e+00
+  Reinsurance_sum              legacy       47397332.16  aktuar4       47397332.16  rel. Abw. 0.0e+00
+  Claim_payments               legacy       92657974.47  aktuar4       92657974.47  rel. Abw. 0.0e+00
+  Active_annuities_payments    legacy        8870502.06  aktuar4        8870502.06  rel. Abw. 0.0e+00
+  Future_annuities_payments    legacy        4008734.62  aktuar4        4008734.62  rel. Abw. 0.0e+00
+  Reinsurance_xl               legacy       10151026.26  aktuar4       10151026.26  rel. Abw. 0.0e+00
+  Reinsurance_quota_share      legacy       37246305.90  aktuar4       37246305.90  rel. Abw. 0.0e+00
