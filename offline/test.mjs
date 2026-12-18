@@ -76,6 +76,8 @@ try {
     && /Abgebrochen nach \d+:\d\d\.\d{3}/.test(syntaxAus) && await p.evaluate(() => !!document.querySelector('.zeile-fehler'));
   console.log('syntaxfehler:', syntax, '|', syntaxStatus);
   ok = fehler && syntax && balken && pille && /\nDONE\n$/.test(text) && cpp > 0 && aussen.length === 0 && 'sim_result.rds' in dateien
-    && editor && !!zeit && f.meldungen > 0 && /^(\d+)\/\1$/.test(f.letzte || '');
+    && editor && !!zeit && f.meldungen > 0 && /^(\d+)\/\1$/.test(f.letzte || '')
+    // live: die erste Meldung kam mindestens 0,5 s vor Laufende an (gemessen 1,4–1,7 s), nicht gesammelt am Ende.
+    && f.erste_ms != null && f.ende_ms - f.erste_ms > 500;
 } finally { await b.close(); r.kill(); }
 process.exit(ok ? 0 : 1);
