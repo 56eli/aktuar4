@@ -510,9 +510,9 @@ test_that("progress hook gets each update in both engines and leaves results unc
       options(old)
       done <- vapply(seen, `[`, numeric(1), 1)
       expect_identical(hooked, quiet, info = engine)
-      expect_true(all(vapply(seen, `[`, numeric(1), 2) == 4), info = engine)
-      expect_true(all(diff(done) > 0), info = engine)
-      expect_equal(tail(done, 1), 4, info = engine)
+      # n = 4: beide Engines melden jede Realisierung (C++-Takt max(1, n %/% 100) = 1).
+      expect_equal(done, 1:4, info = engine)
+      expect_equal(vapply(seen, `[`, numeric(1), 2), rep(4, 4), info = engine)
    }
 })
 
