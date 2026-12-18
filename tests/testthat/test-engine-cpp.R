@@ -469,3 +469,11 @@ test_that("annuity precheck rejects duplicate claim ids, non-finite probs and ba
    expect_false(sicr:::.sicr_annuity_cpp_precheck(prep_pool))
    expect_false(sicr:::.sicr_cpp_eligible(prep_pool, 1))
 })
+
+test_that("cpp engine result is bit-identical to the pre-restructure kernel", {
+   # Hashes from the C++ engine before the kernel was split into functions
+   # (cl1/cpp-kern, c7b0def), n = 20, seed 12345; they also pin the RNG draw count.
+   cpp <- run_engine("cpp", full_args, n = 20, seed = 12345)
+   expect_identical(golden_hash(cpp$result), "c9ca29e12e7f1625b83776dd319ff931")
+   expect_identical(golden_hash(cpp$seed), "61fa4932621538e73991e3f39ddbd423")
+})
