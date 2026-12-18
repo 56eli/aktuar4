@@ -11,8 +11,8 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
 // sicr_sim_known_cpp
-Rcpp::List sicr_sim_known_cpp(Rcpp::List known, Rcpp::List xl, Rcpp::List ibnr, Rcpp::List annuities, int n);
-RcppExport SEXP _sicr_sicr_sim_known_cpp(SEXP knownSEXP, SEXP xlSEXP, SEXP ibnrSEXP, SEXP annuitiesSEXP, SEXP nSEXP) {
+Rcpp::List sicr_sim_known_cpp(Rcpp::List known, Rcpp::List xl, Rcpp::List ibnr, Rcpp::List annuities, int n, Rcpp::Nullable<Rcpp::Function> progress, int progress_every);
+RcppExport SEXP _sicr_sicr_sim_known_cpp(SEXP knownSEXP, SEXP xlSEXP, SEXP ibnrSEXP, SEXP annuitiesSEXP, SEXP nSEXP, SEXP progressSEXP, SEXP progress_everySEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -21,13 +21,15 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< Rcpp::List >::type ibnr(ibnrSEXP);
     Rcpp::traits::input_parameter< Rcpp::List >::type annuities(annuitiesSEXP);
     Rcpp::traits::input_parameter< int >::type n(nSEXP);
-    rcpp_result_gen = Rcpp::wrap(sicr_sim_known_cpp(known, xl, ibnr, annuities, n));
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::Function> >::type progress(progressSEXP);
+    Rcpp::traits::input_parameter< int >::type progress_every(progress_everySEXP);
+    rcpp_result_gen = Rcpp::wrap(sicr_sim_known_cpp(known, xl, ibnr, annuities, n, progress, progress_every));
     return rcpp_result_gen;
 END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_sicr_sicr_sim_known_cpp", (DL_FUNC) &_sicr_sicr_sim_known_cpp, 5},
+    {"_sicr_sicr_sim_known_cpp", (DL_FUNC) &_sicr_sicr_sim_known_cpp, 7},
     {NULL, NULL, 0}
 };
 
