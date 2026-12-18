@@ -33,4 +33,7 @@ t <- system.time(b <- run(n))[["elapsed"]]
 cat(sprintf("r   n=%d %.1f ms/realisation\n", n, 1000 * t / n))
 num <- function(x) if (is.list(x)) unlist(lapply(x, num)) else if (is.numeric(x)) as.numeric(x) else NULL
 x <- num(a); y <- num(b)
-cat(sprintf("values=%d max_rel_diff=%.3e\n", length(x), max(abs(x - y) / pmax(abs(y), 1))))
+d <- max(abs(x - y) / pmax(abs(y), 1))
+cat(sprintf("values=%d max_rel_diff=%.3e\n", length(x), d))
+# Bricht ab, wenn C++ und R auseinanderlaufen; im Browser wird daraus ERROR und test.mjs endet mit Fehler.
+if (length(x) != length(y) || !(d <= 1e-10)) stop("C++ und R weichen ab: max_rel_diff=", d)

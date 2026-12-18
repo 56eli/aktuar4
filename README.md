@@ -13,7 +13,7 @@ automatisch in R.
 ## Messung: Legacy sicr, aktuar3 und aktuar4 im Vergleich
 
 Gerechnet wurde `sicr()` mit dem vollen Beispieldatensatz des Pakets: bekannte Großschäden, aktive und künftige
-Renten, IBNR, XL- und Quotenrückversicherung, Seed 12345. Gemessen am 18.12.2026 auf br1 (2 Kerne ARM Neoverse-N1,
+Renten, IBNR, XL- und Quotenrückversicherung, Seed 12345. Gemessen am 18.12.2026 (UTC) auf br1 (2 Kerne ARM Neoverse-N1,
 R 4.3.3), jeder Lauf einzeln auf einem Kern.
 
 | Simulationen | Legacy sicr 1.1.1 | aktuar3 (optimiertes R) | aktuar4 (C++) |
