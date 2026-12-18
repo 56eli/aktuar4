@@ -47,6 +47,11 @@ try {
   const zeit = (text.match(/Fertig in (\d+:\d\d\.\d{3})/) || [])[1];
   console.log('editor:', editor, '| laufzeit:', zeit, '| fortschritt:', f.meldungen, 'meldungen, letzte', f.letzte,
     `, erste ${f.erste_ms == null ? '-' : ((f.ende_ms - f.erste_ms) / 1000).toFixed(2)} s vor Laufende`);
+  // Was man sieht: Balken voll mit „100 von 100“, Statuspille mit der Laufzeit.
+  const balken = await p.evaluate(() => document.querySelector('#laufbalken > div').style.width === '100%'
+    && /100 von 100 Realisierungen/.test(document.getElementById('laufinfo').textContent));
+  const pille = /^Fertig in \d+:\d\d\.\d{3} · /.test(await p.textContent('#status'));
+  console.log('balken:', balken, '| statuspille:', pille);
   // Bildschirmfotos nach dem Lauf, hell und dunkel, zum Ansehen im Artefakt.
   await p.setViewportSize({ width: 1440, height: 1000 });
   await p.screenshot({ path: path.join(ausgabe, 'seite-hell.png'), fullPage: true });
@@ -58,9 +63,19 @@ try {
   await p.keyboard.press('Control+Enter');
   await p.waitForFunction(() => document.getElementById('status').className === 'fehler', null, { timeout: 120000 });
   const fehler = (await p.textContent('#out')).includes('Fehler in Zeile 2: Das Objekt „gibtsnicht“ gibt es nicht')
+    && (await p.textContent('#out')).includes('(R meldet: ')
     && await p.evaluate(() => !!document.querySelector('.zeile-fehler'));
   console.log('fehlerpfad:', fehler, '|', (await p.textContent('#status')));
-  ok = fehler && /\nDONE\n$/.test(text) && cpp > 0 && aussen.length === 0 && 'sim_result.rds' in dateien
+  // Syntaxfehler am Skriptende: R meldet Zeile 3, gezeigt und markiert wird die letzte Zeile (1).
+  await p.evaluate(() => { document.getElementById('status').className = '';
+    document.querySelector('.CodeMirror').CodeMirror.setValue('x <- c(1,\n'); });
+  await p.keyboard.press('Control+Enter');
+  await p.waitForFunction(() => document.getElementById('status').className === 'fehler', null, { timeout: 120000 });
+  const syntaxStatus = await p.textContent('#status'), syntaxAus = await p.textContent('#out');
+  const syntax = /^Fehler in Zeile 1, nach \d+:\d\d\.\d{3}$/.test(syntaxStatus) && syntaxAus.includes('Fehler in Zeile 1: ')
+    && /Abgebrochen nach \d+:\d\d\.\d{3}/.test(syntaxAus) && await p.evaluate(() => !!document.querySelector('.zeile-fehler'));
+  console.log('syntaxfehler:', syntax, '|', syntaxStatus);
+  ok = fehler && syntax && balken && pille && /\nDONE\n$/.test(text) && cpp > 0 && aussen.length === 0 && 'sim_result.rds' in dateien
     && editor && !!zeit && f.meldungen > 0 && /^(\d+)\/\1$/.test(f.letzte || '');
 } finally { await b.close(); r.kill(); }
 process.exit(ok ? 0 : 1);

@@ -196,7 +196,7 @@ const markieren = (zeile) => {
   if (markiert !== null && editor) editor.removeLineClass(markiert, 'background', 'zeile-fehler');
   markiert = null;
   if (zeile == null || !editor) return;
-  markiert = zeile - 1;
+  markiert = Math.min(Math.max(zeile, 1), editor.lineCount()) - 1;
   editor.addLineClass(markiert, 'background', 'zeile-fehler');
   editor.scrollIntoView({ line: markiert, ch: 0 }, 80);
 };
@@ -381,11 +381,15 @@ async function ausfuehren(code) {
     $('allezip').hidden = namen.length < 2;
     $('uhr').textContent = zeit(dauer);
     if (fehler.type !== 'null') {
-      const roh = fehler.values[0], wo = zeile != null ? `Fehler in Zeile ${zeile}` : 'Fehler';
+      // Ein Syntaxfehler am Skriptende meldet die Zeile nach der letzten; gezeigt wird die letzte.
+      const letzte = code.replace(/\n+$/, '').split('\n').length;
+      const z = zeile == null ? null : Math.min(Math.max(zeile, 1), letzte);
+      const roh = fehler.values[0], wo = z != null ? `Fehler in Zeile ${z}` : 'Fehler';
       const klar = deutsch(roh);
       log(`${wo}: ${klar ?? roh}`, 'fehler');
       if (klar) log(`(R meldet: ${roh})`, 'meldung');
-      markieren(zeile);
+      log(`Abgebrochen nach ${zeit(dauer)}`, 'meldung');
+      markieren(z);
       status(`${wo}, nach ${zeit(dauer)}`, 'fehler');
     } else {
       ok = true;
@@ -394,7 +398,9 @@ async function ausfuehren(code) {
       log(`engine_cpp_calls=${cpp}`, 'befehl');
     }
   } catch (e) {
-    log('Fehler: ' + e, 'fehler'); status('Fehler', 'fehler');
+    const dauer = zeit(performance.now() - t0);
+    log('Fehler: ' + e, 'fehler'); log(`Abgebrochen nach ${dauer}`, 'meldung');
+    $('uhr').textContent = dauer; status(`Fehler, nach ${dauer}`, 'fehler');
   } finally {
     clearInterval(uhr); empfaenger = null; laeuft = false;
     $('los').disabled = false; shelter.purge().catch(() => {});
