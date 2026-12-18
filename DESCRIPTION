@@ -21,10 +21,12 @@ Depends:
     R (>= 3.5)
 LazyData: true
 Imports: 
+    Rcpp,
     data.table,
     dplyr,
     stats,
     tidyr,
     openxlsx2,
     ggplot2
+LinkingTo: Rcpp
 VignetteBuilder: knitr

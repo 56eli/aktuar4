@@ -1,4 +1,6 @@
 #' @keywords internal
+#' @useDynLib sicr, .registration = TRUE
+#' @importFrom Rcpp sourceCpp
 "_PACKAGE"
 
 ## usethis namespace: start

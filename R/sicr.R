@@ -441,6 +441,71 @@ sicr <- function(n,
    result
 }
 
+# Internal counters used by tests to verify engine dispatch; kept off output.
+.sicr_engine_stats <- new.env(parent = emptyenv())
+.sicr_engine_stats$cpp <- 0L
+.sicr_engine_stats$r <- 0L
+
+.sicr_cpp_eligible <- function(prepared, n) {
+   scalar_int <- function(x) {
+      is.numeric(x) && length(x) == 1L && !is.na(x) &&
+         is.finite(x) && x == floor(x)
+   }
+   if (!scalar_int(n) || n < 1) return(FALSE)
+
+   claims_count <- prepared$claims_count
+   start_of_tail <- prepared$start_of_tail
+   end_of_tail <- prepared$end_of_tail
+   nres <- prepared$number_of_reserve_classes
+   used_columns <- prepared$used_columns
+   if (!scalar_int(claims_count) || claims_count < 1) return(FALSE)
+   if (!scalar_int(start_of_tail) || !scalar_int(end_of_tail) ||
+       !scalar_int(nres) || !scalar_int(used_columns)) return(FALSE)
+   if (start_of_tail < 2 || nres < 1 || end_of_tail < start_of_tail ||
+       end_of_tail < 1 || end_of_tail > used_columns ||
+       used_columns > 250) return(FALSE)
+
+   mat_list <- prepared$pools_as_matrix
+   if (!is.list(mat_list) || length(mat_list) < 2L) return(FALSE)
+   pools_matrix <- mat_list[[2]]
+   if (!is.matrix(pools_matrix) || !is.double(pools_matrix) ||
+       nrow(pools_matrix) < 1L || ncol(pools_matrix) < 2L) return(FALSE)
+   if (!all(is.finite(pools_matrix))) return(FALSE)
+   pool_classes <- pools_matrix[, 2]
+   if (any(pool_classes != floor(pool_classes)) ||
+       any(pool_classes < 0) || any(pool_classes > nres - 1)) return(FALSE)
+
+   lookup_len <- (start_of_tail - 1) * nres
+   lookup_start <- prepared$pool_lookup_start
+   lookup_size <- prepared$pool_lookup_size
+   if (!is.numeric(lookup_start) || !is.numeric(lookup_size) ||
+       length(lookup_start) != lookup_len ||
+       length(lookup_size) != lookup_len) return(FALSE)
+   if (!all(is.finite(lookup_start)) || !all(is.finite(lookup_size)) ||
+       any(lookup_start != floor(lookup_start)) ||
+       any(lookup_size != floor(lookup_size)) ||
+       any(lookup_start < 1) || any(lookup_size < 0) ||
+       any(lookup_start > nrow(pools_matrix)) ||
+       any(lookup_start + lookup_size - 1 > nrow(pools_matrix))) return(FALSE)
+
+   factors <- prepared$future_transition_factors
+   if (!is.numeric(factors) || length(factors) < used_columns ||
+       !all(is.finite(factors[seq_len(used_columns)]))) return(FALSE)
+
+   initial_class <- prepared$initial_reserve_class
+   initial_dev <- prepared$initial_dev_year
+   if (!is.numeric(initial_class) || !is.numeric(initial_dev) ||
+       length(initial_class) != claims_count ||
+       length(initial_dev) != claims_count) return(FALSE)
+   if (!all(is.finite(initial_class)) || !all(is.finite(initial_dev)) ||
+       any(initial_class != floor(initial_class)) ||
+       any(initial_dev != floor(initial_dev)) ||
+       any(initial_class < 0) || any(initial_class > nres - 1) ||
+       any(initial_dev < 1)) return(FALSE)
+
+   TRUE
+}
+
 .sicr_simulate <- function(prepared, n, seed, progress, summary, detailed_export) {
    claims_count <- prepared$claims_count
    ibnr_count <- prepared$ibnr_count
@@ -787,6 +852,12 @@ sicr <- function(n,
          matrix(0, nrow = claims_count, ncol = detailed_cols)
    }
 
+   engine <- getOption("sicr.engine", "cpp")
+   use_cpp <- identical(engine, "cpp") &&
+      !include_active_annuities && !include_future_annuities &&
+      !include_ibnr && !include_reinsurance && !detailed_export &&
+      .sicr_cpp_eligible(prepared, n)
+
    set.seed(seed)
 
 
@@ -795,6 +866,49 @@ sicr <- function(n,
 
 
    ##### ---------- SAMPLING ---------- #####
+   if (use_cpp) {
+      .sicr_engine_stats$cpp <- .sicr_engine_stats$cpp + 1L
+      cpp_args <- list(
+         claims_count = as.integer(claims_count),
+         end_of_tail = as.integer(end_of_tail),
+         start_of_tail = as.integer(start_of_tail),
+         number_of_reserve_classes = as.integer(number_of_reserve_classes),
+         pools_matrix = pools_as_matrix[[2]],
+         pool_lookup_start = as.numeric(pool_lookup_start),
+         pool_lookup_size = as.numeric(pool_lookup_size),
+         future_transition_factors = as.numeric(future_transition_factors),
+         used_columns = as.integer(used_columns),
+         initial_reserve_class = as.numeric(initial_reserve_class),
+         initial_dev_year = as.numeric(initial_dev_year)
+      )
+      if (progress) {
+         # One kernel call per realisation keeps the progress updates live;
+         # the shared RNG stream is unchanged.
+         for (realisation in seq_len(n)) {
+            progress_percentage <- realisation / n * 100
+            duration <- Sys.time() - start_time
+            cat("\r", " ", realisation, " of ", n, " (", progress_percentage, "%", ")",
+                " --- remaining time approx. " ,
+                nice_format(duration / max(realisation - 1, 1) * (n - realisation + 1)), "          "
+                , sep = "")
+            flush.console()
+            cpp_result <- do.call(sicr_sim_known_cpp,
+                                  c(cpp_args, list(n = 1L)))
+            gross_accum <- gross_accum + cpp_result$gross_accum
+            claim_accum <- claim_accum + cpp_result$claim_accum
+            gross_results[realisation] <- cpp_result$gross_results[1]
+         }
+         gross_accum <- gross_accum / n
+         claim_accum <- claim_accum / n
+      } else {
+         cpp_result <- do.call(sicr_sim_known_cpp,
+                               c(cpp_args, list(n = as.integer(n))))
+         gross_accum <- cpp_result$gross_accum
+         claim_accum <- cpp_result$claim_accum
+         gross_results <- cpp_result$gross_results
+      }
+   } else {
+      .sicr_engine_stats$r <- .sicr_engine_stats$r + 1L
    for (realisation in seq(n)) {
       # each realisation starts with the initial reserve class and development year
       current_reserve_class <- initial_reserve_class
@@ -998,11 +1112,14 @@ sicr <- function(n,
             sum(reinsurance_xl_realisation) +
             if (include_ibnr) {sum(ibnr_realisation[[2]])} else {0}}
    } ##### ----- END OF SAMPLING ----- #####
+   }
 
 
    # calculate mean over all realisations
-   gross_accum <- gross_accum / n
-   claim_accum <- claim_accum / n
+   if (!use_cpp) {
+      gross_accum <- gross_accum / n
+      claim_accum <- claim_accum / n
+   }
    if (include_active_annuities) {
       active_accum <- active_accum / n
    }
