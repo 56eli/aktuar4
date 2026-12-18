@@ -75,119 +75,119 @@ add_sicr_worksheet <- function(workbook, sheetname, payments, reserved = NULL) {
 
    # add sheet
    options("openxlsx2.string_nums" = TRUE)
-   workbook <- workbook %>% wb_add_worksheet(sheetname,
+   workbook <- wb_add_worksheet(workbook, sheetname,
                                              grid_lines = FALSE,
-                                             tab_color = wb_color(hex = "#074f69")) %>%
+                                             tab_color = wb_color(hex = "#074f69"))
 
 
-      # column widths
-      wb_set_col_widths(sheetname,
+   # column widths
+   workbook <- wb_set_col_widths(workbook, sheetname,
                         cols = c(1:4, cols_all),
                         widths = c(rep(3,3),
                                    rep(18, 5),
-                                   rep(13, years_count + 250))) %>%
+                                   rep(13, years_count + 250)))
 
-      # freeze pane
-      wb_freeze_pane(sheetname,
+   # freeze pane
+   workbook <- wb_freeze_pane(workbook, sheetname,
                      first_active_row = 5,
-                     first_active_col = 9) %>%
+                     first_active_col = 9)
 
-      # set font
-      wb_set_base_font(
+   # set font
+   workbook <- wb_set_base_font(workbook,
          font_size = 11,
          font_color = wb_color(hex = "#404040"),
-         font_name = "Calibri") %>%
+         font_name = "Calibri")
 
-      # add data
-      wb_add_data(sheetname,
+   # add data
+   workbook <- wb_add_data(workbook, sheetname,
                   data,
                   start_row = 3,
                   start_col = 4,
                   col_names = TRUE,
-                  row_names = TRUE) %>%
+                  row_names = TRUE)
 
-      # insert note for calendar years
-      wb_add_data(sheetname,
+   # insert note for calendar years
+   workbook <- wb_add_data(workbook, sheetname,
                   "Cal. years --->",
                   start_col = 8,
                   start_row = 2,
                   col_names = FALSE,
-                  row_names = FALSE) %>%
+                  row_names = FALSE)
 
-      # format note for calendar years
-      wb_add_cell_style(sheetname,
+   # format note for calendar years
+   workbook <- wb_add_cell_style(workbook, sheetname,
                         dims = wb_dims(rows = 2, cols = 8),
                         horizontal = "right",
-                        vertical = "center") %>%
+                        vertical = "center")
 
-      # add the four different gradient fills
-      wb_add_fill(sheetname,
+   # add the four different gradient fills
+   workbook <- wb_add_fill(workbook, sheetname,
                   dims = wb_dims(rows = 3, cols = cols_all),
-                  gradient_fill = gf_header_top) %>%
-      wb_add_fill(sheetname,
+                  gradient_fill = gf_header_top)
+   workbook <- wb_add_fill(workbook, sheetname,
                   dims = wb_dims(rows = rows, cols = 4),
-                  gradient_fill = gf_header_left) %>%
-      wb_add_fill(sheetname,
+                  gradient_fill = gf_header_left)
+   workbook <- wb_add_fill(workbook, sheetname,
                   dims = wb_dims(rows = rows, cols = c(5, 6, cols_history)),
-                  gradient_fill = gf_history) %>%
-      wb_add_fill(sheetname,
+                  gradient_fill = gf_history)
+   workbook <- wb_add_fill(workbook, sheetname,
                   dims = wb_dims(rows = rows, cols = c(7, 8, cols_future)),
-                  gradient_fill = gf_future) %>%
+                  gradient_fill = gf_future)
 
-      # set number formats
-      wb_add_numfmt(sheetname,
+   # set number formats
+   workbook <- wb_add_numfmt(workbook, sheetname,
                     dims = wb_dims(rows = rows, cols = 4),
-                    numfmt = "0") %>%
-      wb_add_numfmt(sheetname,
+                    numfmt = "0")
+   workbook <- wb_add_numfmt(workbook, sheetname,
                     dims = wb_dims(rows = rows, cols = c(cols_sum, cols_history, cols_future)),
-                    numfmt = "#,##0") %>%
+                    numfmt = "#,##0")
 
-      # set fonts (bold and white)
-      wb_add_font(sheetname,
+   # set fonts (bold and white)
+   workbook <- wb_add_font(workbook, sheetname,
                   dims = wb_dims(rows = c(3), cols = cols_all),
                   size = "11",
                   name = "Calibri",
-                  color = wb_color("white")) %>%
-      wb_add_font(sheetname,
+                  color = wb_color("white"))
+   workbook <- wb_add_font(workbook, sheetname,
                   dims = wb_dims(rows = c(4), cols = c(4, cols_all)),
                   bold = TRUE,
                   size = "11",
                   name = "Calibri",
-                  color = wb_color(hex = "#404040")) %>%
-      wb_add_font(sheetname,
+                  color = wb_color(hex = "#404040"))
+   workbook <- wb_add_font(workbook, sheetname,
                   dims = wb_dims(rows = rows, cols = c(4)),
                   size = "11",
                   name = "Calibri",
-                  color = wb_color("white")) %>%
+                  color = wb_color("white"))
 
-      # align to center
-      wb_add_cell_style(sheetname,
+   # align to center
+   workbook <- wb_add_cell_style(workbook, sheetname,
                         dims = wb_dims(rows = c(3), cols = cols_all),
                         horizontal = "center",
-                        vertical = "center") %>%
-      wb_add_cell_style(sheetname,
+                        vertical = "center")
+   workbook <- wb_add_cell_style(workbook, sheetname,
                         dims = wb_dims(rows = rows, cols = c(4)),
                         horizontal = "center",
-                        vertical = "center") %>%
-      # can't use create_hyperlink because the formula must not contain sheetname for the purpose of
-      # copying the sheet later
-      wb_add_formula(sheetname,
+                        vertical = "center")
+   # can't use create_hyperlink because the formula must not contain sheetname for the purpose of
+   # copying the sheet later
+   workbook <- wb_add_formula(workbook, sheetname,
                      x = paste0('=HYPERLINK(\"#',
                                 wb_dims(5, min(cols_future)),
                                 '\", \"Jump to ',
                                 max_year + 1,
                                 '\"',
                                 ')'),
-                     dims = "I2") %>%
-      wb_add_formula(sheetname,
+                     dims = "I2")
+   workbook <- wb_add_formula(workbook, sheetname,
                      x = paste0('=HYPERLINK(\"#',
                                 wb_dims(5, 9),
                                 '\", \"Jump to ',
                                 min_year,
                                 '\"',
                                 ')'),
-                     dims = wb_dims(rows = 2, cols = min(cols_future))) %>%
-      return()
+                     dims = wb_dims(rows = 2, cols = min(cols_future)))
+   return(workbook)
 
 }
 

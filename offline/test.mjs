@@ -31,11 +31,12 @@ try {
     throw e;
   }
   const text = await p.textContent('#out');
-  console.log(text.split('\n').slice(-25).join('\n'));
+  fs.mkdirSync(ausgabe, { recursive: true }); fs.writeFileSync(path.join(ausgabe, 'ausgabe.txt'), text);
+  // Bei Erfolg reicht das Ende; bei einem Fehler die ganze Ausgabe, damit der auslösende Befehl sichtbar ist.
+  console.log(/\nDONE\n$/.test(text) ? text.split('\n').slice(-25).join('\n') : text);
   console.log('status:', await p.textContent('#status'), `(${((Date.now() - t0) / 1000).toFixed(1)} s ab Seitenaufruf)`);
   const cpp = Number((text.match(/engine_cpp_calls=(\d+)/) || [])[1] || 0);
   const dateien = await p.evaluate(() => window.__ergebnis);
-  fs.mkdirSync(ausgabe, { recursive: true });
   for (const [n, b64] of Object.entries(dateien)) fs.writeFileSync(path.join(ausgabe, n), Buffer.from(b64, 'base64'));
   console.log('ergebnis:', Object.keys(dateien).join(', '), '| anfragen nach außen:', aussen.length, aussen.slice(0, 3));
   ok = /\nDONE\n$/.test(text) && cpp > 0 && aussen.length === 0 && 'sim_result.rds' in dateien;
