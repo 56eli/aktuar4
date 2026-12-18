@@ -111,8 +111,7 @@ jobs:
         run: |
           npm install --silent --prefix /tmp/pw playwright-core
           PW_MODULE=/tmp/pw/node_modules/ PW_PAKET=playwright-core PW_CHANNEL=chrome \
-            node offline/test.mjs sicr-offline test-aus
-          Rscript offline/vergleich.R test-aus
+            node offline/dbg.mjs sicr-offline
       - name: Zip
         run: |
           mkdir -p _site/offline

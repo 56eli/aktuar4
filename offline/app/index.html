@@ -51,7 +51,7 @@ $('skript').value = (!auto && localStorage.getItem('sicr-skript')) || await beis
 $('skript').addEventListener('input', () => localStorage.setItem('sicr-skript', $('skript').value));
 $('beispiel').onclick = async () => { $('skript').value = await beispiel(); localStorage.removeItem('sicr-skript'); };
 
-let webR;
+let webR; window.dbg = () => webR;
 try {
   const base = new URL('webr/', location.href).href;
   const { WebR } = await import(base + 'webr.mjs');
