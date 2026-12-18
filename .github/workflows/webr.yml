@@ -19,6 +19,8 @@ env:
   WEBR: v0.6.1
   # Editor der Seite (CodeMirror 5, MIT), aus npm in app/cm/.
   CODEMIRROR: 5.65.18
+  # Prüfsumme des npm-Tarballs (Format wie npm dist.integrity); ein anderer Inhalt bricht den Bau ab.
+  CODEMIRROR_SHA512: sha512-Gaz4gHnkbHMGgahNt3CA5HBk5lLQBqmD/pBgeB4kQU6OedZmqMBjlRF0LSrp2tJ4wlLNPm2FfaUd1pDy0mdlpA==
 
 jobs:
   wasm:
@@ -104,6 +106,8 @@ jobs:
           cp offline/start.R offline/LIESMICH.txt "$o/"
           cp offline/app/index.html offline/app/beispiel.R "$o/app/"
           npm pack --silent "codemirror@$CODEMIRROR" --pack-destination /tmp > /dev/null
+          test "sha512-$(openssl dgst -sha512 -binary "/tmp/codemirror-$CODEMIRROR.tgz" | base64 -w0)" = "$CODEMIRROR_SHA512" \
+            || { echo "::error::CodeMirror-Tarball hat nicht die erwartete Prüfsumme"; exit 1; }
           mkdir -p /tmp/cm "$o/app/cm" && tar -xzf "/tmp/codemirror-$CODEMIRROR.tgz" -C /tmp/cm
           cp /tmp/cm/package/{lib/codemirror.js,lib/codemirror.css,mode/r/r.js,addon/edit/matchbrackets.js,LICENSE} "$o/app/cm/"
       # Ordner auch bei Testfehlern sichern, zum Nachstellen.
