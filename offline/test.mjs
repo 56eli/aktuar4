@@ -1,4 +1,4 @@
-// node offline/test.mjs <ordner sicr-offline> <ausgabeordner>
+// node offline/test.mjs <ordner sicrcpp-offline> <ausgabeordner>
 // Startet <ordner>/start.R mit Rscript, öffnet die Seite mit ?auto=1 in Chromium, bricht jede Anfrage ab, die
 // nicht an 127.0.0.1 geht (= offline), wartet auf DONE/ERROR und legt die Ergebnisdateien im Ausgabeordner ab.
 // Exit 1, wenn die Seite nicht mit DONE endet, der C++-Kern nicht lief oder eine Anfrage nach außen ging.

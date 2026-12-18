@@ -2,8 +2,8 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>sicr offline</title>
-<!-- Rechnet sicr mit dem C++-Kern als WebAssembly in webR, ganz im Browser. Alle Dateien kommen aus diesem
+<title>sicrcpp offline</title>
+<!-- Rechnet sicrcpp mit dem C++-Kern als WebAssembly in webR, ganz im Browser. Alle Dateien kommen aus diesem
      Ordner (webr/ und repo/), ausgeliefert von start.R über R's eingebauten Hilfe-Server; kein Netz nötig.
      ?auto=1 führt beispiel.R sofort aus und schreibt am Ende DONE oder ERROR (für den Test). -->
 <style>
@@ -17,7 +17,7 @@
 </style>
 </head>
 <body>
-<h1>sicr offline</h1>
+<h1>sicrcpp offline</h1>
 <p id="status">webR wird geladen …</p>
 <p>Gerechnet wird hier im Browser; die Daten verlassen den Rechner nicht.</p>
 
@@ -59,13 +59,13 @@ try {
   await webR.init();
   $('status').textContent = 'Pakete werden geladen …';
   // zip braucht openxlsx2 zum Speichern von Excel-Dateien, führt es aber nur unter Suggests.
-  await webR.installPackages(['sicr', 'zip'], { quiet: true });
-  await webR.evalRVoid('suppressPackageStartupMessages(library(sicr)); dir.create("daten", showWarnings = FALSE)');
+  await webR.installPackages(['sicrcpp', 'zip'], { quiet: true });
+  await webR.evalRVoid('suppressPackageStartupMessages(library(sicrcpp)); dir.create("daten", showWarnings = FALSE)');
   $('status').textContent = 'Bereit.';
   $('los').disabled = false; $('hochladen').disabled = false;
 } catch (e) {
   $('status').textContent = 'webR konnte nicht starten.'; $('status').className = 'fehler';
-  log('ERROR ' + e, 'fehler');
+  log(String(e), 'fehler'); log('ERROR');
   throw e;
 }
 
@@ -88,10 +88,10 @@ async function ausfuehren(code) {
     // source() mit echo zeigt Befehle und Ausgabe wie in der Konsole; tryCatch behält die Ausgabe bis zum Fehler.
     const res = await shelter.captureR(`
       unlink("ergebnis", recursive = TRUE); dir.create("ergebnis")
-      .c0 <- sicr:::.sicr_engine_stats$cpp
+      .c0 <- sicrcpp:::.sicr_engine_stats$cpp
       .fehler <- tryCatch({ source(".skript.R", echo = TRUE, max.deparse.length = Inf, spaced = FALSE); NULL },
         error = function(e) conditionMessage(e))
-      list(fehler = .fehler, cpp = sicr:::.sicr_engine_stats$cpp - .c0,
+      list(fehler = .fehler, cpp = sicrcpp:::.sicr_engine_stats$cpp - .c0,
         dateien = if (dir.exists("ergebnis")) list.files("ergebnis") else character())`,
       // captureConditions: false, damit Meldungen und Warnungen als Text (stderr) kommen, nicht als R-Objekte.
       { captureConditions: false, captureGraphics: { width: 800, height: 500 } });

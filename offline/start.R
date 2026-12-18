@@ -1,4 +1,4 @@
-# sicr offline starten: in RStudio diese Datei öffnen und „Source“ klicken, oder in R: source("<Ordner>/start.R").
+# sicrcpp offline starten: in RStudio diese Datei öffnen und „Source“ klicken, oder in R: source("<Ordner>/start.R").
 # Liefert den Ordner app/ über R's eingebauten Hilfe-Server aus (nur Basis-R, kein Zusatzpaket, keine DLL) und
 # öffnet ihn im Browser. Gerechnet wird im Browser (webR, C++-Kern als WebAssembly); die Daten bleiben am Rechner.
 # Rscript start.R --kein-browser: nur Adresse ausgeben und laufen lassen (für Tests).
@@ -20,7 +20,7 @@ local({
   typen <- c(html = "text/html; charset=utf-8", mjs = "text/javascript", js = "text/javascript",
     wasm = "application/wasm", json = "application/json", css = "text/css", R = "text/plain; charset=utf-8")
   ausliefern <- function(path, query, body, headers) {
-    rel <- utils::URLdecode(sub("^/custom/sicr/?", "", path))
+    rel <- utils::URLdecode(sub("^/custom/sicrcpp/?", "", path))
     if (!nzchar(rel)) rel <- "index.html"
     # Nur Dateien unter app/ ausliefern: Backslash wie Slash behandeln (Windows), Pfad auflösen, dann prüfen.
     f <- normalizePath(file.path(app, gsub("\\\\", "/", rel)), winslash = "/", mustWork = FALSE)
@@ -32,9 +32,9 @@ local({
   }
 
   port <- suppressMessages(tools::startDynamicHelp(NA))
-  assign("sicr", ausliefern, envir = tools:::.httpd.handlers.env)
-  url <- sprintf("http://127.0.0.1:%d/custom/sicr/index.html", port)
-  cat("sicr offline läuft unter", url, "\n")
+  assign("sicrcpp", ausliefern, envir = tools:::.httpd.handlers.env)
+  url <- sprintf("http://127.0.0.1:%d/custom/sicrcpp/index.html", port)
+  cat("sicrcpp offline läuft unter", url, "\n")
   flush(stdout())
 
   if (!"--kein-browser" %in% commandArgs(TRUE)) {

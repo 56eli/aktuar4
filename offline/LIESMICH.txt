@@ -1,14 +1,14 @@
-sicr offline
+sicrcpp offline
 ============
 
-Rechnet sicr mit dem C++-Kern im Browser (WebAssembly über webR). Keine Installation, kein Internet, keine DLL.
+Rechnet sicrcpp mit dem C++-Kern im Browser (WebAssembly über webR). Keine Installation, kein Internet, keine DLL.
 Die Daten verlassen den Rechner nicht.
 
 Starten
 -------
-1. Den Ordner entpacken, zum Beispiel nach Dokumente\sicr-offline.
+1. Den Ordner entpacken, zum Beispiel nach Dokumente\sicrcpp-offline.
 2. In RStudio die Datei start.R öffnen und oben rechts auf „Source“ klicken.
-   (Ohne RStudio, in R:  source("C:/Pfad/zu/sicr-offline/start.R") )
+   (Ohne RStudio, in R:  source("C:/Pfad/zu/sicrcpp-offline/start.R") )
 3. Der Browser öffnet die Seite. Sie funktioniert, solange die R-Sitzung offen ist.
 
 Auf der Seite
@@ -21,7 +21,7 @@ Gut zu wissen
 -------------
 - start.R nutzt nur Basis-R: den eingebauten Hilfe-Server, der sonst die R-Hilfe anzeigt. Er ist nur vom eigenen
   Rechner aus erreichbar (127.0.0.1).
-- Das Skript läuft in einem eigenen R im Browser, nicht in der RStudio-Sitzung. Pakete dort: sicr und seine
+- Das Skript läuft in einem eigenen R im Browser, nicht in der RStudio-Sitzung. Pakete dort: sicrcpp und seine
   Abhängigkeiten (data.table, dplyr, tidyr, openxlsx2, ggplot2 …).
 - Die Rechnung ist langsamer als nativ, aber Ergebnisse sind gleich (geprüft beim Bauen, Schwelle 1e-12).
 - Der Ordner führt Code im Browser aus, wie jede Website. Auf einem verwalteten Rechner bitte die IT informieren.

@@ -1,7 +1,7 @@
 # Beispiel: Großschäden mit den mitgelieferten Beispieldaten, Ergebnis als Excel-Datei.
 # Eigene Dateien oben hochladen: sie liegen dann im Ordner "daten/", z. B. read.csv2("daten/schaeden.csv").
 # Was in den Ordner "ergebnis/" geschrieben wird, erscheint unten zum Herunterladen.
-library(sicr)
+library(sicrcpp)
 first_orig_year <- 1989
 last_orig_year <- 2023
 reserve_classes <- c(1, 200001, 400001, 700001, 1400001)
