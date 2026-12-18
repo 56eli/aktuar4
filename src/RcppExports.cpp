@@ -11,8 +11,8 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
 // sicr_sim_known_cpp
-Rcpp::List sicr_sim_known_cpp(int claims_count, int end_of_tail, int start_of_tail, int number_of_reserve_classes, Rcpp::NumericMatrix pools_matrix, Rcpp::NumericVector pool_lookup_start, Rcpp::NumericVector pool_lookup_size, Rcpp::NumericVector future_transition_factors, int used_columns, Rcpp::NumericVector initial_reserve_class, Rcpp::NumericVector initial_dev_year, int n);
-RcppExport SEXP _sicr_sicr_sim_known_cpp(SEXP claims_countSEXP, SEXP end_of_tailSEXP, SEXP start_of_tailSEXP, SEXP number_of_reserve_classesSEXP, SEXP pools_matrixSEXP, SEXP pool_lookup_startSEXP, SEXP pool_lookup_sizeSEXP, SEXP future_transition_factorsSEXP, SEXP used_columnsSEXP, SEXP initial_reserve_classSEXP, SEXP initial_dev_yearSEXP, SEXP nSEXP) {
+Rcpp::List sicr_sim_known_cpp(int claims_count, int end_of_tail, int start_of_tail, int number_of_reserve_classes, Rcpp::NumericMatrix pools_matrix, Rcpp::NumericVector pool_lookup_start, Rcpp::NumericVector pool_lookup_size, Rcpp::NumericVector future_transition_factors, int used_columns, Rcpp::NumericVector initial_reserve_class, Rcpp::NumericVector initial_dev_year, int include_reinsurance, Rcpp::NumericMatrix history, Rcpp::NumericMatrix xl_indices_per_claim, Rcpp::NumericVector xl_priority, Rcpp::NumericVector xl_limit, Rcpp::NumericVector xl_quota_factor, Rcpp::NumericVector xl_y_history_end, int n);
+RcppExport SEXP _sicr_sicr_sim_known_cpp(SEXP claims_countSEXP, SEXP end_of_tailSEXP, SEXP start_of_tailSEXP, SEXP number_of_reserve_classesSEXP, SEXP pools_matrixSEXP, SEXP pool_lookup_startSEXP, SEXP pool_lookup_sizeSEXP, SEXP future_transition_factorsSEXP, SEXP used_columnsSEXP, SEXP initial_reserve_classSEXP, SEXP initial_dev_yearSEXP, SEXP include_reinsuranceSEXP, SEXP historySEXP, SEXP xl_indices_per_claimSEXP, SEXP xl_prioritySEXP, SEXP xl_limitSEXP, SEXP xl_quota_factorSEXP, SEXP xl_y_history_endSEXP, SEXP nSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -27,14 +27,21 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type used_columns(used_columnsSEXP);
     Rcpp::traits::input_parameter< Rcpp::NumericVector >::type initial_reserve_class(initial_reserve_classSEXP);
     Rcpp::traits::input_parameter< Rcpp::NumericVector >::type initial_dev_year(initial_dev_yearSEXP);
+    Rcpp::traits::input_parameter< int >::type include_reinsurance(include_reinsuranceSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type history(historySEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type xl_indices_per_claim(xl_indices_per_claimSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type xl_priority(xl_prioritySEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type xl_limit(xl_limitSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type xl_quota_factor(xl_quota_factorSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type xl_y_history_end(xl_y_history_endSEXP);
     Rcpp::traits::input_parameter< int >::type n(nSEXP);
-    rcpp_result_gen = Rcpp::wrap(sicr_sim_known_cpp(claims_count, end_of_tail, start_of_tail, number_of_reserve_classes, pools_matrix, pool_lookup_start, pool_lookup_size, future_transition_factors, used_columns, initial_reserve_class, initial_dev_year, n));
+    rcpp_result_gen = Rcpp::wrap(sicr_sim_known_cpp(claims_count, end_of_tail, start_of_tail, number_of_reserve_classes, pools_matrix, pool_lookup_start, pool_lookup_size, future_transition_factors, used_columns, initial_reserve_class, initial_dev_year, include_reinsurance, history, xl_indices_per_claim, xl_priority, xl_limit, xl_quota_factor, xl_y_history_end, n));
     return rcpp_result_gen;
 END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_sicr_sicr_sim_known_cpp", (DL_FUNC) &_sicr_sicr_sim_known_cpp, 12},
+    {"_sicr_sicr_sim_known_cpp", (DL_FUNC) &_sicr_sicr_sim_known_cpp, 19},
     {NULL, NULL, 0}
 };
 

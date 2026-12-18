@@ -503,6 +503,32 @@ sicr <- function(n,
        any(initial_class < 0) || any(initial_class > nres - 1) ||
        any(initial_dev < 1)) return(FALSE)
 
+   if (isTRUE(prepared$include_reinsurance)) {
+      xl_state <- prepared$xl_state
+      history <- prepared$history
+      xl_indices <- prepared$xl_indices_per_claim
+      if (is.null(xl_state) || !is.matrix(history) ||
+          !is.double(history) || !all(is.finite(history)) ||
+          nrow(history) != claims_count) return(FALSE)
+      historical_columns <- ncol(history)
+      future_columns <- 250L
+      if (!is.matrix(xl_indices) || !is.double(xl_indices) ||
+          nrow(xl_indices) != claims_count ||
+          ncol(xl_indices) != historical_columns + future_columns) {
+         return(FALSE)
+      }
+      future_indices <- xl_indices[
+         , historical_columns + seq_len(future_columns), drop = FALSE]
+      if (!all(is.finite(future_indices)) ||
+          !all(future_indices > 0)) return(FALSE)
+      for (field in c("priority", "limit", "quota_factor",
+                      "y_history_end")) {
+         value <- xl_state[[field]]
+         if (!is.numeric(value) || length(value) != claims_count ||
+             !all(is.finite(value))) return(FALSE)
+      }
+   }
+
    TRUE
 }
 
@@ -855,7 +881,7 @@ sicr <- function(n,
    engine <- getOption("sicr.engine", "cpp")
    use_cpp <- identical(engine, "cpp") &&
       !include_active_annuities && !include_future_annuities &&
-      !include_ibnr && !include_reinsurance && !detailed_export &&
+      !include_ibnr && !detailed_export &&
       .sicr_cpp_eligible(prepared, n)
 
    set.seed(seed)
@@ -868,6 +894,21 @@ sicr <- function(n,
    ##### ---------- SAMPLING ---------- #####
    if (use_cpp) {
       .sicr_engine_stats$cpp <- .sicr_engine_stats$cpp + 1L
+      if (include_reinsurance) {
+         history_arg <- history
+         xl_indices_arg <- xl_indices_per_claim
+         xl_priority_arg <- xl_state$priority
+         xl_limit_arg <- xl_state$limit
+         xl_quota_factor_arg <- xl_state$quota_factor
+         xl_y_history_end_arg <- xl_state$y_history_end
+      } else {
+         history_arg <- matrix(numeric(0), 0L, 0L)
+         xl_indices_arg <- matrix(numeric(0), 0L, 0L)
+         xl_priority_arg <- numeric(0)
+         xl_limit_arg <- numeric(0)
+         xl_quota_factor_arg <- numeric(0)
+         xl_y_history_end_arg <- numeric(0)
+      }
       cpp_args <- list(
          claims_count = as.integer(claims_count),
          end_of_tail = as.integer(end_of_tail),
@@ -879,7 +920,14 @@ sicr <- function(n,
          future_transition_factors = as.numeric(future_transition_factors),
          used_columns = as.integer(used_columns),
          initial_reserve_class = as.numeric(initial_reserve_class),
-         initial_dev_year = as.numeric(initial_dev_year)
+         initial_dev_year = as.numeric(initial_dev_year),
+         include_reinsurance = as.integer(include_reinsurance),
+         history = history_arg,
+         xl_indices_per_claim = xl_indices_arg,
+         xl_priority = xl_priority_arg,
+         xl_limit = xl_limit_arg,
+         xl_quota_factor = xl_quota_factor_arg,
+         xl_y_history_end = xl_y_history_end_arg
       )
       if (progress) {
          # One kernel call per realisation keeps the progress updates live;
@@ -897,15 +945,28 @@ sicr <- function(n,
             gross_accum <- gross_accum + cpp_result$gross_accum
             claim_accum <- claim_accum + cpp_result$claim_accum
             gross_results[realisation] <- cpp_result$gross_results[1]
+            if (include_reinsurance) {
+               reinsurance_xl_array <-
+                  reinsurance_xl_array + cpp_result$reinsurance_xl_accum
+               reinsurance_results[realisation] <-
+                  cpp_result$reinsurance_results[1]
+            }
          }
          gross_accum <- gross_accum / n
          claim_accum <- claim_accum / n
+         if (include_reinsurance) {
+            reinsurance_xl_array <- reinsurance_xl_array / n
+         }
       } else {
          cpp_result <- do.call(sicr_sim_known_cpp,
                                c(cpp_args, list(n = as.integer(n))))
          gross_accum <- cpp_result$gross_accum
          claim_accum <- cpp_result$claim_accum
          gross_results <- cpp_result$gross_results
+         if (include_reinsurance) {
+            reinsurance_xl_array <- cpp_result$reinsurance_xl_accum
+            reinsurance_results <- cpp_result$reinsurance_results
+         }
       }
    } else {
       .sicr_engine_stats$r <- .sicr_engine_stats$r + 1L
@@ -1119,6 +1180,7 @@ sicr <- function(n,
    if (!use_cpp) {
       gross_accum <- gross_accum / n
       claim_accum <- claim_accum / n
+      if (include_reinsurance) reinsurance_xl_array <- reinsurance_xl_array / n
    }
    if (include_active_annuities) {
       active_accum <- active_accum / n
@@ -1132,7 +1194,6 @@ sicr <- function(n,
       future_annuities_indices_accum <- future_annuities_indices_accum / n
       random_sampling_index_accum <- random_sampling_index_accum / n
    }
-   if (include_reinsurance) {reinsurance_xl_array <- reinsurance_xl_array / n}
    if (include_ibnr) {
       ibnr_array <- ibnr_array / n
       ibnr_reinsurance_xl_array <- ibnr_reinsurance_xl_array / n}

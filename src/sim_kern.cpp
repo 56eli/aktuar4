@@ -2,8 +2,8 @@
 #include <algorithm>
 #include <cmath>
 
-// Stage-1 simulation kernel: known large claims only, no annuities, IBNR,
-// reinsurance or detailed export. Mirrors sample_next_year() in R/sicr.R.
+// Simulation kernel: known large claims with optional XL reinsurance, no
+// annuities, IBNR or detailed export. Mirrors sample_next_year() in R/sicr.R.
 // [[Rcpp::export]]
 Rcpp::List sicr_sim_known_cpp(int claims_count,
                               int end_of_tail,
@@ -16,6 +16,13 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
                               int used_columns,
                               Rcpp::NumericVector initial_reserve_class,
                               Rcpp::NumericVector initial_dev_year,
+                              int include_reinsurance,
+                              Rcpp::NumericMatrix history,
+                              Rcpp::NumericMatrix xl_indices_per_claim,
+                              Rcpp::NumericVector xl_priority,
+                              Rcpp::NumericVector xl_limit,
+                              Rcpp::NumericVector xl_quota_factor,
+                              Rcpp::NumericVector xl_y_history_end,
                               int n) {
    Rcpp::RNGScope rng_scope;
 
@@ -26,13 +33,38 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
    const size_t matrix_size =
       static_cast<size_t>(claims_count) * static_cast<size_t>(used_columns);
 
+   const int xl_columns = 250;
+   const int historical_columns = include_reinsurance ? history.ncol() : 0;
+
    Rcpp::NumericMatrix gross_accum(claims_count, used_columns);
    Rcpp::NumericMatrix claim_accum(claims_count, used_columns);
    Rcpp::NumericVector gross_results(n);
+   Rcpp::NumericMatrix reinsurance_xl_accum(
+      include_reinsurance ? claims_count : 0,
+      include_reinsurance ? xl_columns : 0);
+   Rcpp::NumericVector reinsurance_results(include_reinsurance ? n : 0);
 
    std::vector<double> current_class(claims_count);
    std::vector<double> current_dev_year(claims_count);
    std::vector<double> claim_realisation(matrix_size);
+   std::vector<double> history_gross_end(claims_count, 0.0);
+   std::vector<double> history_indexed_end(claims_count, 0.0);
+
+   if (include_reinsurance) {
+      // History sums are independent of the realisation; compute once per call.
+      for (int claim = 0; claim < claims_count; ++claim) {
+         double gross_end = 0.0;
+         double indexed_end = 0.0;
+         for (int col = 0; col < historical_columns; ++col) {
+            const double payment = history(claim, col);
+            gross_end += payment;
+            indexed_end +=
+               payment / xl_indices_per_claim(claim, col);
+         }
+         history_gross_end[claim] = gross_end;
+         history_indexed_end[claim] = indexed_end;
+      }
+   }
 
    for (int realisation = 0; realisation < n; ++realisation) {
       for (int claim = 0; claim < claims_count; ++claim) {
@@ -100,6 +132,56 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
          }
       }
       gross_results[realisation] = realisation_sum;
+
+      if (include_reinsurance) {
+         double realisation_reinsurance_sum = 0.0;
+         for (int claim = 0; claim < claims_count; ++claim) {
+            // Zero future payments leave y constant, so XL increments vanish.
+            int last_used = -1;
+            for (int col = used_columns - 1; col >= 0; --col) {
+               if (claim_realisation[
+                      static_cast<size_t>(col) *
+                         static_cast<size_t>(claims_count) +
+                      static_cast<size_t>(claim)] != 0.0) {
+                  last_used = col;
+                  break;
+               }
+            }
+            if (last_used < 0) continue;
+
+            double raw_cum_gross = history_gross_end[claim];
+            double raw_cum_indexed = history_indexed_end[claim];
+            double previous_y = xl_y_history_end[claim];
+            const double priority = xl_priority[claim];
+            const double limit = xl_limit[claim];
+            const double quota_factor = xl_quota_factor[claim];
+
+            for (int col = 0; col <= last_used; ++col) {
+               const double payment = claim_realisation[
+                  static_cast<size_t>(col) *
+                     static_cast<size_t>(claims_count) +
+                  static_cast<size_t>(claim)];
+               raw_cum_gross += payment;
+               raw_cum_indexed +=
+                  payment /
+                  xl_indices_per_claim(claim, historical_columns + col);
+               const double cum_gross = std::max(raw_cum_gross, 0.0);
+               const double cum_indexed = std::max(raw_cum_indexed, 0.0);
+               const double adj = cum_gross > 0.0
+                  ? cum_gross / cum_indexed
+                  : 1.0;
+               const double y = std::max(
+                  std::min(cum_gross * quota_factor - priority * adj,
+                           limit * adj),
+                  0.0);
+               const double xl = y - previous_y;
+               previous_y = y;
+               reinsurance_xl_accum(claim, col) += xl;
+               realisation_reinsurance_sum += xl;
+            }
+         }
+         reinsurance_results[realisation] = realisation_reinsurance_sum;
+      }
    }
 
    const double n_d = static_cast<double>(n);
@@ -109,9 +191,18 @@ Rcpp::List sicr_sim_known_cpp(int claims_count,
          claim_accum(claim, col) /= n_d;
       }
    }
+   if (include_reinsurance) {
+      for (int col = 0; col < xl_columns; ++col) {
+         for (int claim = 0; claim < claims_count; ++claim) {
+            reinsurance_xl_accum(claim, col) /= n_d;
+         }
+      }
+   }
 
    return Rcpp::List::create(
       Rcpp::Named("gross_accum") = gross_accum,
       Rcpp::Named("claim_accum") = claim_accum,
-      Rcpp::Named("gross_results") = gross_results);
+      Rcpp::Named("gross_results") = gross_results,
+      Rcpp::Named("reinsurance_xl_accum") = reinsurance_xl_accum,
+      Rcpp::Named("reinsurance_results") = reinsurance_results);
 }
