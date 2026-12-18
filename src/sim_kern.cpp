@@ -9,6 +9,7 @@
 // (options(sicr.engine = "r")): gleicher Seed, gleiche Ziehungen, Ergebnis bis
 // auf Rundung gleich (unter 1e-11 relativ, Summen in anderer Reihenfolge).
 // Je ersetzter R-Funktion eine Funktion; Eingaben als Zeiger auf R-Vektoren.
+// Zeilenangaben „sicr 1.1.1 (R/…:n)“ meinen das Original, in diesem Repo Commit 0787099.
 
 // Bekannte Großschäden: Pools, Reserveklassen und Abwicklungsjahre.
 // Matrizen spaltenweise wie in R.
