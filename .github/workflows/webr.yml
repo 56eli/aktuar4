@@ -1,17 +1,21 @@
-# Baut das Paket als WebAssembly-Binärpaket für webR, damit /sicr den C++-Kern im Browser laden kann.
+# Baut das Paket in drei Formen: WebAssembly für webR (/sicr im Browser), Windows-Binärpaket (ohne Rtools
+# installierbar) und Quellpaket (R CMD build, ohne Benchmarks und Skripte). Auf PRs nur bauen, als Test.
+# main: alles als CRAN-artiges Paketverzeichnis auf GitHub Pages. Tag v*: Windows- und Quellpaket als Release.
 # webR-Version fest auf die von /sicr (0.6.1), weil ein Binärpaket nur zu seiner webR-Version passt.
-name: webR-Paket
+name: Pakete
 
 on:
   pull_request:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  # PRs: nur bauen und als Artefakt ablegen, zum Testen vor dem Merge.
-  bauen:
-    if: github.event_name == 'pull_request'
+  wasm:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -23,20 +27,124 @@ jobs:
           packages: "."
           repo-path: _site
           webr-image: ghcr.io/r-wasm/webr:v0.6.1
+      # Das Quellpaket kommt aus dem Job quelle; hier nur das wasm-Binärpaket weitergeben.
+      - run: rm -rf _site/src
       - uses: actions/upload-artifact@v4
         with:
-          name: webr-repo
+          name: paket-wasm
           path: _site
 
-  # main: als CRAN-artiges Paketverzeichnis auf GitHub Pages veröffentlichen (auch per Hand, aber nur von main).
-  veroeffentlichen:
+  # Aktuelles und vorheriges R, weil ein Windows-Binärpaket nur zu seiner R-Version (x.y) passt.
+  windows:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        r: [release, oldrel-1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"hard"'
+      - name: Binärpaket bauen
+        shell: bash
+        run: |
+          R CMD build --no-build-vignettes --no-manual .
+          R CMD INSTALL --build ./*.tar.gz
+          ver=$(Rscript -e 'cat(R.version$major, strsplit(R.version$minor, ".", fixed = TRUE)[[1]][1], sep = ".")')
+          dir="_site/bin/windows/contrib/$ver"
+          mkdir -p "$dir"
+          mv ./*.zip "$dir/"
+          Rscript -e "tools::write_PACKAGES('$dir', type = 'win.binary')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paket-windows-${{ matrix.r }}
+          path: _site
+
+  quelle:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+      - name: Quellpaket bauen
+        run: |
+          R CMD build --no-build-vignettes --no-manual .
+          if tar -tzf ./*.tar.gz | grep -E '/(bench|benchmarks|docs|\.github)/|\.(sh|js|mjs)$'; then
+            echo "Quellpaket enthält Benchmarks oder Skripte" >&2
+            exit 1
+          fi
+          mkdir -p _site/src/contrib
+          mv ./*.tar.gz _site/src/contrib/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paket-quelle
+          path: _site
+
+  seite:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    uses: r-wasm/actions/.github/workflows/deploy-cran-repo.yml@v3
-    with:
-      packages: "."
-      webr-image: ghcr.io/r-wasm/webr:v0.6.1
+    needs: [wasm, windows, quelle]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: r-lib/actions/setup-r@v2
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: paket-*
+          path: _site
+          merge-multiple: true
+      - name: Paketverzeichnis schreiben
+        run: Rscript -e "tools::write_PACKAGES('_site/src/contrib', type = 'source')"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  # Eigener Job nach dem Hochladen: zweimal fand deploy-pages im selben Job das gerade
+  # hochgeladene Artefakt nicht (Läufe 50322470939, 50325085591).
+  veroeffentlichen:
+    needs: seite
+    runs-on: ubuntu-24.04
     permissions:
-      contents: read
-      repository-projects: read
       pages: write
       id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, quelle]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: paket-quelle
+          path: _site
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: paket-windows-*
+          path: _site
+          merge-multiple: true
+      # Beide Windows-Pakete heißen <paket>_<version>.zip; als Release-Datei bekommt jedes seine R-Version angehängt.
+      - name: Dateien benennen
+        run: |
+          mkdir dist
+          cp _site/src/contrib/*.tar.gz dist/
+          for z in _site/bin/windows/contrib/*/*.zip; do
+            ver=$(basename "$(dirname "$z")")
+            cp "$z" "dist/$(basename "$z" .zip)_R$ver.zip"
+          done
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Nur das R-Paket: Quellpaket (.tar.gz) und Windows-Binärpakete (.zip, je R-Version). Die automatischen „Source code“-Archive enthalten das ganze Repo." \
+            dist/*
