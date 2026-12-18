@@ -10,3 +10,5 @@
 ^benchmarks$
 ^src/.*\.o$
 ^src/.*\.so$
+^\.github$
+^bench$
