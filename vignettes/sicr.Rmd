@@ -31,14 +31,13 @@ This vignette offers a step by step guide to use the package. It also includes s
 
 ### Installation
 ```s
-# install.package("remotes") # In case you have not installed it.
-remotes::install_github("dskowasch/sicr", dependencies = TRUE)
+install.packages("sicrcpp", repos = c("https://56eli.github.io/aktuar4", getOption("repos")))
 ```
 
 ## Setup
 The package needs to be loaded:
 ```{r setup, warning = FALSE, message = FALSE}
-library(sicr)
+library(sicrcpp)
 
 ```
 

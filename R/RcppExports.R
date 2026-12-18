@@ -2,6 +2,6 @@
 # Generator token: 10BE3573-1514-4C36-9D1C-5A225CD40393
 
 sicr_sim_known_cpp <- function(known, xl, ibnr, annuities, n, progress, progress_every) {
-    .Call(`_sicr_sicr_sim_known_cpp`, known, xl, ibnr, annuities, n, progress, progress_every)
+    .Call(`_sicrcpp_sicr_sim_known_cpp`, known, xl, ibnr, annuities, n, progress, progress_every)
 }
 

@@ -147,7 +147,7 @@ test_that("cpp engine matches R engine for full example data in envelope", {
 })
 
 test_that("cpp engine matches R engine for known claims with XL reinsurance", {
-   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicrcpp")
    max_rel <- c(layer2 = 0, layer6 = 0)
    for (seed in c(12345, 42)) {
       for (n in c(1, 7)) {
@@ -229,7 +229,7 @@ test_that("cpp engine summary text matches R engine", {
 })
 
 test_that("cpp engine matches R engine for IBNR with and without reinsurance", {
-   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicrcpp")
    cases <- list(
       without_reinsurance = full_ibnr_args,
       with_reinsurance = c(full_ibnr_args,
@@ -258,7 +258,7 @@ test_that("cpp engine matches R engine for IBNR with and without reinsurance", {
 })
 
 test_that("cpp engine matches R engine for IBNR with biting XL reinsurance", {
-   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicrcpp")
    args <- c(full_ibnr_args, list(reinsurance = biting_reinsurance))
    for (seed in c(12345, 42)) {
       for (n in c(1, 5)) {
@@ -298,7 +298,7 @@ test_that("cpp reinsurance progress branch matches R engine", {
 })
 
 test_that("cpp engine matches R engine for full example with annuities and IBNR", {
-   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicrcpp")
    for (seed in c(12345, 42)) {
       for (n in c(1, 5)) {
          stats_env$cpp <- 0L
@@ -317,7 +317,7 @@ test_that("cpp engine matches R engine for full example with annuities and IBNR"
 })
 
 test_that("cpp engine matches R engine for active or future annuities alone", {
-   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicrcpp")
    pools_no_future <- pools
    pools_no_future[3] <- list(NULL)
    active_only <- full_args
@@ -352,7 +352,7 @@ test_that("cpp engine matches R engine for active or future annuities alone", {
 })
 
 test_that("detailed_export stays on R and is identical for both engine settings", {
-   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicrcpp")
    for (args in list(full_args, full_envelope_args)) {
       stats_env$cpp <- 0L
       r <- run_engine("r", args, n = 2, seed = 12345,
@@ -367,7 +367,7 @@ test_that("detailed_export stays on R and is identical for both engine settings"
 })
 
 test_that("cpp engine falls back for non-Rejection sample.kind", {
-   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicrcpp")
    old_kind <- RNGkind()
    on.exit(suppressWarnings(RNGkind(kind = old_kind[1],
                                     normal.kind = old_kind[2],
@@ -385,7 +385,7 @@ test_that("cpp engine falls back for non-Rejection sample.kind", {
 })
 
 test_that("IBNR precheck rejects invalid pools, shifts and calendar years", {
-   prep <- sicr:::.sicr_prepare(
+   prep <- sicrcpp:::.sicr_prepare(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,
       last_orig_year = 2023,
@@ -395,32 +395,32 @@ test_that("IBNR precheck rejects invalid pools, shifts and calendar years", {
       exposure = exposure_xmpl,
       years_for_ibnr_pools = 2014:2023,
       reinsurance = reinsurance_xmpl)
-   expect_true(sicr:::.sicr_ibnr_cpp_precheck(prep))
-   expect_true(sicr:::.sicr_cpp_eligible(prep, 1))
+   expect_true(sicrcpp:::.sicr_ibnr_cpp_precheck(prep))
+   expect_true(sicrcpp:::.sicr_cpp_eligible(prep, 1))
 
    prep_empty <- prep
    first_dev <- prep$ibnr_list$Dev_year_of_growing_large[1]
    prep_empty$ibnr_pools[[first_dev - 1L]] <- integer(0)
-   expect_false(sicr:::.sicr_ibnr_cpp_precheck(prep_empty))
-   expect_false(sicr:::.sicr_cpp_eligible(prep_empty, 1))
+   expect_false(sicrcpp:::.sicr_ibnr_cpp_precheck(prep_empty))
+   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_empty, 1))
 
    prep_shift <- prep
    pool <- prep$ibnr_pools[[first_dev - 1L]]
    member <- pool[1]
    prep_shift$large_claims_list$Origin_year[member] <-
       prep$ibnr_list$Origin_year[1] + 1
-   expect_false(sicr:::.sicr_ibnr_cpp_precheck(prep_shift))
-   expect_false(sicr:::.sicr_cpp_eligible(prep_shift, 1))
+   expect_false(sicrcpp:::.sicr_ibnr_cpp_precheck(prep_shift))
+   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_shift, 1))
 
    prep_cal <- prep
    prep_cal$indices <- prep_cal$indices[
       prep_cal$indices$Calendar_year != 2020L, , drop = FALSE]
-   expect_false(sicr:::.sicr_ibnr_cpp_precheck(prep_cal))
-   expect_false(sicr:::.sicr_cpp_eligible(prep_cal, 1))
+   expect_false(sicrcpp:::.sicr_ibnr_cpp_precheck(prep_cal))
+   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_cal, 1))
 })
 
 test_that("cpp engine counter records only envelope dispatches", {
-   stats_env <- getFromNamespace(".sicr_engine_stats", "sicr")
+   stats_env <- getFromNamespace(".sicr_engine_stats", "sicrcpp")
    stats_env$cpp <- 0L
    run_engine("cpp", full_envelope_args, n = 1, seed = 12345)
    expect_identical(stats_env$cpp, 1L)
@@ -432,7 +432,7 @@ test_that("cpp engine counter records only envelope dispatches", {
 })
 
 test_that("annuity precheck rejects duplicate claim ids, non-finite probs and bad pool indices", {
-   prep <- sicr:::.sicr_prepare(
+   prep <- sicrcpp:::.sicr_prepare(
       large_claims_list = large_claims_list,
       first_orig_year = 1989,
       last_orig_year = 2023,
@@ -445,30 +445,30 @@ test_that("annuity precheck rejects duplicate claim ids, non-finite probs and ba
       age_shift = age_shift_xmpl,
       mortality = mortality_xmpl,
       reinsurance = reinsurance_xmpl)
-   expect_true(sicr:::.sicr_annuity_cpp_precheck(prep))
-   expect_true(sicr:::.sicr_cpp_eligible(prep, 1))
+   expect_true(sicrcpp:::.sicr_annuity_cpp_precheck(prep))
+   expect_true(sicrcpp:::.sicr_cpp_eligible(prep, 1))
 
    prep_dup <- prep
    prep_dup$large_claims_list$Claim_id[2] <-
       prep_dup$large_claims_list$Claim_id[1]
-   expect_false(sicr:::.sicr_annuity_cpp_precheck(prep_dup))
-   expect_false(sicr:::.sicr_cpp_eligible(prep_dup, 1))
+   expect_false(sicrcpp:::.sicr_annuity_cpp_precheck(prep_dup))
+   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_dup, 1))
 
    prep_prob <- prep
    prep_prob$active_annuities_probabilities[1, 1] <- Inf
-   expect_false(sicr:::.sicr_annuity_cpp_precheck(prep_prob))
-   expect_false(sicr:::.sicr_cpp_eligible(prep_prob, 1))
+   expect_false(sicrcpp:::.sicr_annuity_cpp_precheck(prep_prob))
+   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_prob, 1))
 
    prep_future_prob <- prep
    prep_future_prob$future_annuities_probabilities[1, 1] <- NaN
-   expect_false(sicr:::.sicr_annuity_cpp_precheck(prep_future_prob))
-   expect_false(sicr:::.sicr_cpp_eligible(prep_future_prob, 1))
+   expect_false(sicrcpp:::.sicr_annuity_cpp_precheck(prep_future_prob))
+   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_future_prob, 1))
 
    prep_pool <- prep
    pool_count <- nrow(prep_pool$future_annuities_payments)
    prep_pool$pools_as_matrix[[2]][1, 3] <- pool_count + 1
-   expect_false(sicr:::.sicr_annuity_cpp_precheck(prep_pool))
-   expect_false(sicr:::.sicr_cpp_eligible(prep_pool, 1))
+   expect_false(sicrcpp:::.sicr_annuity_cpp_precheck(prep_pool))
+   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_pool, 1))
 })
 
 test_that("cpp engine result is bit-identical to the pre-restructure kernel", {
@@ -500,7 +500,7 @@ test_that("cpp progress callback does not change results or RNG state", {
 
 test_that("cpp step timings have expected names and values", {
    run_engine("cpp", full_args, n = 5, seed = 12345)
-   step_seconds <- sicr:::.sicr_engine_stats$step_seconds
+   step_seconds <- sicrcpp:::.sicr_engine_stats$step_seconds
    expect_identical(
       names(step_seconds),
       c("known", "active_annuities", "future_annuities",
@@ -509,12 +509,12 @@ test_that("cpp step timings have expected names and values", {
    expect_true(all(step_seconds >= 0))
    expect_gt(step_seconds[["xl"]], 0)
    run_engine("r", full_args, n = 2, seed = 12345)
-   expect_null(sicr:::.sicr_engine_stats$step_seconds)
+   expect_null(sicrcpp:::.sicr_engine_stats$step_seconds)
 })
 
 test_that("cpp kernel calls progress every progress_every and at n", {
    captured <- NULL
-   original <- getFromNamespace("sicr_sim_known_cpp", "sicr")
+   original <- getFromNamespace("sicr_sim_known_cpp", "sicrcpp")
    testthat::local_mocked_bindings(
       sicr_sim_known_cpp = function(known, xl, ibnr, annuities, n,
                                     progress, progress_every) {
@@ -523,7 +523,7 @@ test_that("cpp kernel calls progress every progress_every and at n", {
             n = n, progress = progress, progress_every = progress_every)
          original(known, xl, ibnr, annuities, n, progress, progress_every)
       },
-      .package = "sicr"
+      .package = "sicrcpp"
    )
    run_engine("cpp", full_args, n = 3, seed = 12345)
    expect_false(is.null(captured))
@@ -534,6 +534,6 @@ test_that("cpp kernel calls progress every progress_every and at n", {
       calls <<- c(calls, done)
    }
    call_args$progress_every <- 3L
-   do.call(sicr:::sicr_sim_known_cpp, call_args)
+   do.call(sicrcpp:::sicr_sim_known_cpp, call_args)
    expect_identical(calls, c(3L, 6L, 7L))
 })

@@ -1169,7 +1169,7 @@ sicr_series <- function(n,
             "%",
             ")",
             " --- remaining time approx. ",
-            sicr::nice_format(duration/(realisation - 1) * (n - realisation + 1)),
+            sicrcpp::nice_format(duration/(realisation - 1) * (n - realisation + 1)),
             "          ",
             sep = "")
       }

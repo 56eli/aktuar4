@@ -1,4 +1,4 @@
-Package: sicr
+Package: sicrcpp
 Title: Stochastic Individual Claims Reserving
 Version: 1.1.1
 Authors@R: 
