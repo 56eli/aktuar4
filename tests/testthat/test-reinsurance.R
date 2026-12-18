@@ -290,7 +290,7 @@ test_that("generate_xl_indices_per_claim matches the 1.1.1 baseline", {
                     "1043cd5083fa877fe6681515ab4b0578")
    expect_identical(
       idx,
-      sicr:::.generate_xl_indices_per_claim_reference(
+      sicrcpp:::.generate_xl_indices_per_claim_reference(
          large_claims_list, reinsurance_xmpl, indices_xmpl, 1989, 2023))
 
    reinsurance_missing <- reinsurance_xmpl[reinsurance_xmpl$Origin_year != 2000, ]
@@ -335,7 +335,7 @@ test_that("xl_cashflow fast path preserves NULL colnames and dimnames", {
          fast <- suppressWarnings(
             xl_cashflow(future_case, claims_nc, history_case, reinsurance_nc,
                         xl_indices_per_claim = indices_nc, output = out))
-         reference <- sicr:::.xl_cashflow_reference(
+         reference <- sicrcpp:::.xl_cashflow_reference(
             future_case, claims_nc, history_case, reinsurance_nc,
             indices_nc, out)
          expect_identical(fast, reference, info = paste(case_name, out))

@@ -12,7 +12,7 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 
 // sicr_sim_known_cpp
 Rcpp::List sicr_sim_known_cpp(Rcpp::List known, Rcpp::List xl, Rcpp::List ibnr, Rcpp::List annuities, int n, Rcpp::Nullable<Rcpp::Function> progress, int progress_every);
-RcppExport SEXP _sicr_sicr_sim_known_cpp(SEXP knownSEXP, SEXP xlSEXP, SEXP ibnrSEXP, SEXP annuitiesSEXP, SEXP nSEXP, SEXP progressSEXP, SEXP progress_everySEXP) {
+RcppExport SEXP _sicrcpp_sicr_sim_known_cpp(SEXP knownSEXP, SEXP xlSEXP, SEXP ibnrSEXP, SEXP annuitiesSEXP, SEXP nSEXP, SEXP progressSEXP, SEXP progress_everySEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -29,11 +29,11 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_sicr_sicr_sim_known_cpp", (DL_FUNC) &_sicr_sicr_sim_known_cpp, 7},
+    {"_sicrcpp_sicr_sim_known_cpp", (DL_FUNC) &_sicrcpp_sicr_sim_known_cpp, 7},
     {NULL, NULL, 0}
 };
 
-RcppExport void R_init_sicr(DllInfo *dll) {
+RcppExport void R_init_sicrcpp(DllInfo *dll) {
     R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);
 }

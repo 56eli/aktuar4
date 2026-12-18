@@ -1,7 +1,7 @@
 args <- commandArgs(trailingOnly = TRUE)
 n <- if (length(args) >= 1L) as.integer(args[1]) else 200L
 
-library(sicr)
+library(sicrcpp)
 
 extended_claims_data <- prepare_data(
    claims_data = minimal_claims_data_xmpl,

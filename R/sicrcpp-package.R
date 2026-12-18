@@ -1,5 +1,5 @@
 #' @keywords internal
-#' @useDynLib sicr, .registration = TRUE
+#' @useDynLib sicrcpp, .registration = TRUE
 #' @importFrom Rcpp sourceCpp
 "_PACKAGE"
 

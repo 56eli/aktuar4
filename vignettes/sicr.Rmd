@@ -38,7 +38,7 @@ remotes::install_github("dskowasch/sicr", dependencies = TRUE)
 ## Setup
 The package needs to be loaded:
 ```{r setup, warning = FALSE, message = FALSE}
-library(sicr)
+library(sicrcpp)
 
 ```
 

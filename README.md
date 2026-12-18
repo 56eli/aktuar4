@@ -10,6 +10,17 @@ Der C++-Kern ist Standard. `options(sicr.engine = "r")` schaltet auf die unverä
 zurück. Fälle, die der Kern nicht abdeckt (`detailed_export = TRUE` oder ungewöhnliche Eingaben), rechnet sicr
 automatisch in R.
 
+## Installation
+
+Das Paket heißt `sicrcpp`, damit es neben dem originalen `sicr` installiert sein kann; die Funktionen heißen
+gleich (`sicr()`, `add_sicr_worksheet()` …). Windows mit R 4.5 oder 4.6 bekommt ein fertiges Binärpaket ohne
+Rtools, andere Systeme bauen aus dem Quellpaket und brauchen einen C++-Compiler:
+
+```r
+install.packages("sicrcpp", repos = c("https://56eli.github.io/aktuar4", getOption("repos")))
+library(sicrcpp)
+```
+
 ## Messung: Legacy sicr, aktuar3 und aktuar4 im Vergleich
 
 Gerechnet wurde `sicr()` mit dem vollen Beispieldatensatz des Pakets: bekannte Großschäden, aktive und künftige
