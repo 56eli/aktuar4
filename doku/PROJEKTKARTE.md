@@ -6,7 +6,7 @@ Ziel des Projekts: [sicr](https://github.com/dskowasch/sicr) 1.1.1 (Commit `c0ad
 Ergebnisse zu ändern, und den schnellen C++-Kern auf den Arbeitsrechner des sicr-Owners bringen. Was als Nächstes
 kommt, steht in der [Roadmap](ROADMAP.md).
 
-Abgeglichen am 2026-12-20 (UTC). Jede Zeile nennt den Stand, mit dem sie abgeglichen ist; jedes README trägt
+Abgeglichen am 2026-12-19 (UTC). Jede Zeile nennt den Stand, mit dem sie abgeglichen ist; jedes README trägt
 denselben Stempel und verweist hierher.
 
 | Repo | Rolle | Status | Live | Abgeglichen mit |

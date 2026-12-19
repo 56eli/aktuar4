@@ -3,7 +3,7 @@
 **Status: ruht seit 2026-12-19,** weil [aktuar3](https://github.com/56eli/aktuar3) Vorrang hat. Paketquelle, Rechner-Seite
 und Releases kommen weiter von hier und sind aktuell; wo es weitergeht, steht in der Roadmap unter „Wiederaufnahme“.
 Wie die aktuar-Repositories zusammenhängen: [Projektkarte](doku/PROJEKTKARTE.md). Was als Nächstes kommt:
-[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-20 mit `main` `b37191b` (Release v1.1.1.1).
+[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-19 (UTC) mit `main` `b37191b` (Release v1.1.1.1).
 
 aktuar4 ist [sicr](https://github.com/dskowasch/sicr) 1.1.1 (Commit `c0ad2ad`, stochastische
 Einzelschadenreservierung) auf Basis von [aktuar3](https://github.com/56eli/aktuar3) im Stand `f5a48ed` (schnelles R,
@@ -21,7 +21,7 @@ das Quellpaket, Windows-Binärpakete für R 4.5 und 4.6 und `sicrcpp-offline.zip
 `sicr()` auf dem vollen Beispieldatensatz, Seed 12345, auf br1 (2 Kerne ARM). Je Spalte: Repository, Commit, Messtag
 (UTC).
 
-| Simulationen | sicr 1.1.1 `c0ad2ad` (18.12.) | aktuar3 `f5a48ed` (18.12.) | aktuar3 `main` `1d95502` (19.12.) | aktuar4 v1.1.1.1 in R (19.12.) | aktuar4 v1.1.1.1 im Browser (webR, 19.12.) |
+| Simulationen | sicr 1.1.1 `c0ad2ad` (18.12.) | aktuar3 `f5a48ed` (18.12.) | aktuar3 `main` `1d95502` (19.12.) | aktuar4 v1.1.1.1 `b37191b` in R (19.12.) | aktuar4 v1.1.1.1 `b37191b` im Browser (webR, 19.12.) |
 |---:|---:|---:|---:|---:|---:|
 | 1.000 | 2 Min. 53 s | 53 s | 29 s | 3,3 s | 29,8 s |
 | 10.000 | 28 Min. 30 s | 8 Min. 5 s | 5 Min. 1 s | 29 s | 4 Min. 58 s |
