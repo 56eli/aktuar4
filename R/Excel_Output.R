@@ -27,10 +27,6 @@
 #'                                reserved = all_claims_reserved_xmpl)
 #'
 #' # either open with openxlsx2::wb_open(workbook) or save via openxlsx2::wb_save(workbook)
-#' @importFrom dplyr "%>%"
-#' @importFrom openxlsx2 wb_add_worksheet wb_color wb_set_col_widths wb_freeze_pane wb_set_base_font
-#' wb_add_data wb_add_cell_style wb_dims wb_add_fill wb_add_numfmt wb_add_font wb_add_cell_style
-#' create_hyperlink wb_add_formula
 add_sicr_worksheet <- function(workbook, sheetname, payments, reserved = NULL) {
 
    ### define gradient_fills
@@ -75,31 +71,31 @@ add_sicr_worksheet <- function(workbook, sheetname, payments, reserved = NULL) {
 
    # add sheet
    options("openxlsx2.string_nums" = TRUE)
-   workbook <- wb_add_worksheet(workbook, sheetname,
+   workbook <- openxlsx2::wb_add_worksheet(workbook, sheetname,
                                              grid_lines = FALSE,
-                                             tab_color = wb_color(hex = "#074f69"))
+                                             tab_color = openxlsx2::wb_color(hex = "#074f69"))
 
 
    # column widths
-   workbook <- wb_set_col_widths(workbook, sheetname,
+   workbook <- openxlsx2::wb_set_col_widths(workbook, sheetname,
                         cols = c(1:4, cols_all),
                         widths = c(rep(3,3),
                                    rep(18, 5),
                                    rep(13, years_count + 250)))
 
    # freeze pane
-   workbook <- wb_freeze_pane(workbook, sheetname,
+   workbook <- openxlsx2::wb_freeze_pane(workbook, sheetname,
                      first_active_row = 5,
                      first_active_col = 9)
 
    # set font
-   workbook <- wb_set_base_font(workbook,
+   workbook <- openxlsx2::wb_set_base_font(workbook,
          font_size = 11,
-         font_color = wb_color(hex = "#404040"),
+         font_color = openxlsx2::wb_color(hex = "#404040"),
          font_name = "Calibri")
 
    # add data
-   workbook <- wb_add_data(workbook, sheetname,
+   workbook <- openxlsx2::wb_add_data(workbook, sheetname,
                   data,
                   start_row = 3,
                   start_col = 4,
@@ -107,7 +103,7 @@ add_sicr_worksheet <- function(workbook, sheetname, payments, reserved = NULL) {
                   row_names = TRUE)
 
    # insert note for calendar years
-   workbook <- wb_add_data(workbook, sheetname,
+   workbook <- openxlsx2::wb_add_data(workbook, sheetname,
                   "Cal. years --->",
                   start_col = 8,
                   start_row = 2,
@@ -115,78 +111,78 @@ add_sicr_worksheet <- function(workbook, sheetname, payments, reserved = NULL) {
                   row_names = FALSE)
 
    # format note for calendar years
-   workbook <- wb_add_cell_style(workbook, sheetname,
-                        dims = wb_dims(rows = 2, cols = 8),
+   workbook <- openxlsx2::wb_add_cell_style(workbook, sheetname,
+                        dims = openxlsx2::wb_dims(rows = 2, cols = 8),
                         horizontal = "right",
                         vertical = "center")
 
    # add the four different gradient fills
-   workbook <- wb_add_fill(workbook, sheetname,
-                  dims = wb_dims(rows = 3, cols = cols_all),
+   workbook <- openxlsx2::wb_add_fill(workbook, sheetname,
+                  dims = openxlsx2::wb_dims(rows = 3, cols = cols_all),
                   gradient_fill = gf_header_top)
-   workbook <- wb_add_fill(workbook, sheetname,
-                  dims = wb_dims(rows = rows, cols = 4),
+   workbook <- openxlsx2::wb_add_fill(workbook, sheetname,
+                  dims = openxlsx2::wb_dims(rows = rows, cols = 4),
                   gradient_fill = gf_header_left)
-   workbook <- wb_add_fill(workbook, sheetname,
-                  dims = wb_dims(rows = rows, cols = c(5, 6, cols_history)),
+   workbook <- openxlsx2::wb_add_fill(workbook, sheetname,
+                  dims = openxlsx2::wb_dims(rows = rows, cols = c(5, 6, cols_history)),
                   gradient_fill = gf_history)
-   workbook <- wb_add_fill(workbook, sheetname,
-                  dims = wb_dims(rows = rows, cols = c(7, 8, cols_future)),
+   workbook <- openxlsx2::wb_add_fill(workbook, sheetname,
+                  dims = openxlsx2::wb_dims(rows = rows, cols = c(7, 8, cols_future)),
                   gradient_fill = gf_future)
 
    # set number formats
-   workbook <- wb_add_numfmt(workbook, sheetname,
-                    dims = wb_dims(rows = rows, cols = 4),
+   workbook <- openxlsx2::wb_add_numfmt(workbook, sheetname,
+                    dims = openxlsx2::wb_dims(rows = rows, cols = 4),
                     numfmt = "0")
-   workbook <- wb_add_numfmt(workbook, sheetname,
-                    dims = wb_dims(rows = rows, cols = c(cols_sum, cols_history, cols_future)),
+   workbook <- openxlsx2::wb_add_numfmt(workbook, sheetname,
+                    dims = openxlsx2::wb_dims(rows = rows, cols = c(cols_sum, cols_history, cols_future)),
                     numfmt = "#,##0")
 
    # set fonts (bold and white)
-   workbook <- wb_add_font(workbook, sheetname,
-                  dims = wb_dims(rows = c(3), cols = cols_all),
+   workbook <- openxlsx2::wb_add_font(workbook, sheetname,
+                  dims = openxlsx2::wb_dims(rows = c(3), cols = cols_all),
                   size = "11",
                   name = "Calibri",
-                  color = wb_color("white"))
-   workbook <- wb_add_font(workbook, sheetname,
-                  dims = wb_dims(rows = c(4), cols = c(4, cols_all)),
+                  color = openxlsx2::wb_color("white"))
+   workbook <- openxlsx2::wb_add_font(workbook, sheetname,
+                  dims = openxlsx2::wb_dims(rows = c(4), cols = c(4, cols_all)),
                   bold = TRUE,
                   size = "11",
                   name = "Calibri",
-                  color = wb_color(hex = "#404040"))
-   workbook <- wb_add_font(workbook, sheetname,
-                  dims = wb_dims(rows = rows, cols = c(4)),
+                  color = openxlsx2::wb_color(hex = "#404040"))
+   workbook <- openxlsx2::wb_add_font(workbook, sheetname,
+                  dims = openxlsx2::wb_dims(rows = rows, cols = c(4)),
                   size = "11",
                   name = "Calibri",
-                  color = wb_color("white"))
+                  color = openxlsx2::wb_color("white"))
 
    # align to center
-   workbook <- wb_add_cell_style(workbook, sheetname,
-                        dims = wb_dims(rows = c(3), cols = cols_all),
+   workbook <- openxlsx2::wb_add_cell_style(workbook, sheetname,
+                        dims = openxlsx2::wb_dims(rows = c(3), cols = cols_all),
                         horizontal = "center",
                         vertical = "center")
-   workbook <- wb_add_cell_style(workbook, sheetname,
-                        dims = wb_dims(rows = rows, cols = c(4)),
+   workbook <- openxlsx2::wb_add_cell_style(workbook, sheetname,
+                        dims = openxlsx2::wb_dims(rows = rows, cols = c(4)),
                         horizontal = "center",
                         vertical = "center")
    # can't use create_hyperlink because the formula must not contain sheetname for the purpose of
    # copying the sheet later
-   workbook <- wb_add_formula(workbook, sheetname,
+   workbook <- openxlsx2::wb_add_formula(workbook, sheetname,
                      x = paste0('=HYPERLINK(\"#',
-                                wb_dims(5, min(cols_future)),
+                                openxlsx2::wb_dims(5, min(cols_future)),
                                 '\", \"Jump to ',
                                 max_year + 1,
                                 '\"',
                                 ')'),
                      dims = "I2")
-   workbook <- wb_add_formula(workbook, sheetname,
+   workbook <- openxlsx2::wb_add_formula(workbook, sheetname,
                      x = paste0('=HYPERLINK(\"#',
-                                wb_dims(5, 9),
+                                openxlsx2::wb_dims(5, 9),
                                 '\", \"Jump to ',
                                 min_year,
                                 '\"',
                                 ')'),
-                     dims = wb_dims(rows = 2, cols = min(cols_future)))
+                     dims = openxlsx2::wb_dims(rows = 2, cols = min(cols_future)))
    return(workbook)
 
 }
@@ -264,7 +260,6 @@ add_sicr_worksheet <- function(workbook, sheetname, payments, reserved = NULL) {
 #'
 #' # either open with openxlsx2::wb_open(workbook) or save via openxlsx2::wb_save(workbook)
 #'
-#' @importFrom openxlsx2 wb_get_sheet_names wb_read wb_clone_worksheet wb_add_data
 add_sicr_aggr_worksheet <- function(workbook, sheetname, sheets_to_add = NULL, sheets_to_subtract = NULL) {
    # check if sheets_to_add and sheets_to_substract are NULL
    if (is.null(sheets_to_add) & is.null(sheets_to_subtract)) {
@@ -272,7 +267,7 @@ add_sicr_aggr_worksheet <- function(workbook, sheetname, sheets_to_add = NULL, s
    }
 
    # check if all specified sheets exist
-   sheets <- wb_get_sheet_names(workbook)
+   sheets <- openxlsx2::wb_get_sheet_names(workbook)
    if (!is.null(sheets_to_add)) {
       if (!all(sheets_to_add %in% sheets)) {
          stop("Every sheetname in sheets_to_add must exist in workbook if not NULL.")
@@ -288,14 +283,14 @@ add_sicr_aggr_worksheet <- function(workbook, sheetname, sheets_to_add = NULL, s
    # create list with all matrices that should be added and add with Reduce function
    if (is.null(sheets_to_add)) {pos <- 0} else {
       mat_list_to_add <- lapply(sheets_to_add, function(sheet) {
-         as.matrix(wb_read(workbook, sheet, start_row = 4, start_col = 5, col_names = FALSE))
+         as.matrix(openxlsx2::wb_read(workbook, sheet, start_row = 4, start_col = 5, col_names = FALSE))
       })
       pos <- Reduce("+", mat_list_to_add)
    }
 
    if (is.null(sheets_to_subtract)) {neg <- 0} else {
       mat_list_to_subtract <- lapply(sheets_to_subtract, function(sheet) {
-         as.matrix(wb_read(workbook, sheet, start_row = 4, start_col = 5, col_names = FALSE))
+         as.matrix(openxlsx2::wb_read(workbook, sheet, start_row = 4, start_col = 5, col_names = FALSE))
       })
       neg <- Reduce("+", mat_list_to_subtract)
    }
@@ -304,11 +299,11 @@ add_sicr_aggr_worksheet <- function(workbook, sheetname, sheets_to_add = NULL, s
    agg_matrix <- pos - neg
 
    # add new sheet and fill new sheet in workbook with result
-   workbook <- wb_clone_worksheet(workbook,
+   workbook <- openxlsx2::wb_clone_worksheet(workbook,
                                   old = if (is.null(sheets_to_add)) sheets_to_subtract[1] else sheets_to_add[1],
                                   new = sheetname)
 
-   workbook <- wb_add_data(workbook,
+   workbook <- openxlsx2::wb_add_data(workbook,
                            sheetname,
                            x = agg_matrix,
                            start_col = 5,

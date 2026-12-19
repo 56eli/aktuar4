@@ -23,9 +23,7 @@ LazyData: true
 Imports: 
     Rcpp,
     data.table,
-    dplyr,
     stats,
-    tidyr,
     openxlsx2,
     ggplot2
 LinkingTo: Rcpp

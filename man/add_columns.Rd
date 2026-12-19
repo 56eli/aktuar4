@@ -18,10 +18,8 @@ This step adds derived columns to \code{claims_data} that are needed for further
 }
 \examples{
 # this example uses data provided with this package
-library(dplyr)
-minimal_claims_data_xmpl \%>\%
-   reduce_data(indices_xmpl, 400000) \%>\%
-   add_missing_years(2023) \%>\%
-   add_columns()
+reduced <- reduce_data(minimal_claims_data_xmpl, indices_xmpl, 400000)
+missing_years <- add_missing_years(reduced, 2023)
+add_columns(missing_years)
 
 }

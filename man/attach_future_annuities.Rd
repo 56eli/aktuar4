@@ -29,14 +29,13 @@ by aggregating annuities. \cr \cr
 }
 \examples{
 # this example uses data provided with this package
-library(dplyr)
-new_data <- minimal_claims_data_xmpl \%>\%
-   reduce_data(indices_xmpl, 400000) \%>\%
-   add_missing_years(2023) \%>\%
-   add_columns() \%>\%
-   add_indexed_columns(indices_xmpl) \%>\%
-   filter_large_claims(400000, 1989, 3) \%>\%
-   add_classes(c(1, 200001, 400001, 700001, 1400001)) \%>\%
-   attach_future_annuities(minimal_pool_of_annuities_xmpl)
+reduced <- reduce_data(minimal_claims_data_xmpl, indices_xmpl, 400000)
+missing_years <- add_missing_years(reduced, 2023)
+columns <- add_columns(missing_years)
+indexed <- add_indexed_columns(columns, indices_xmpl)
+filtered <- filter_large_claims(indexed, 400000, 1989, 3)
+classified <- add_classes(filtered, c(1, 200001, 400001, 700001, 1400001))
+new_data <- attach_future_annuities(classified,
+                                    minimal_pool_of_annuities_xmpl)
 head(new_data)
 }

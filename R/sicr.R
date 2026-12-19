@@ -1753,8 +1753,6 @@ sicr <- function(n,
 #'             indices = indices_xmpl,
 #'             age_shift = age_shift_xmpl,
 #'             mortality = mortality_xmpl)
-#' @importFrom dplyr "%>%" mutate
-#' @importFrom tidyr crossing
 #' @importFrom stats aggregate
 sicr_single <- function(dev_year,
                         reserve_class,
@@ -1805,29 +1803,40 @@ sicr_single <- function(dev_year,
    }
 
    # combine information into a dataframe
-   df <-
-      data.frame(
-         Reserve_class = reserve_class,
-         Reserve = reserve
-
-      ) %>%
-      crossing(Origin_year = orig_year) %>%
-      mutate(
-         Original_reserve = apply_index(Reserve,
-                                        index_year,
-                                        last_orig_year,
-                                        indices),
-         Dev_year = last_orig_year - Origin_year + 1,
-         Claim_id = paste(sep = "_",
-                          "Claim",
-                          Reserve_class,
-                          last_orig_year - Origin_year + 1),
-         Original_payment = apply_index(threshold + 1,
-                                        index_year,
-                                        Origin_year,
-                                        indices)
-      ) %>%
-      as.data.frame
+   base_df <- data.frame(
+      Reserve_class = reserve_class,
+      Reserve = reserve
+   )
+   if (NROW(base_df) > 0L) {
+      order_index <- do.call(order, c(
+         unname(as.list(base_df)),
+         list(na.last = TRUE, method = "radix")))
+      base_df <- base_df[order_index, , drop = FALSE]
+      base_df <- base_df[!duplicated(base_df), , drop = FALSE]
+   }
+   unique_orig_year <- sort(unique(orig_year),
+                            na.last = TRUE, method = "radix")
+   base_count <- NROW(base_df)
+   origin_count <- length(unique_orig_year)
+   row_index <- rep(seq_len(base_count), each = origin_count)
+   df <- data.frame(
+      Reserve_class = base_df$Reserve_class[row_index],
+      Reserve = base_df$Reserve[row_index],
+      Origin_year = rep(unique_orig_year, times = base_count))
+   df$Original_reserve <- apply_index(df$Reserve,
+                                      index_year,
+                                      last_orig_year,
+                                      indices)
+   df$Dev_year <- last_orig_year - df$Origin_year + 1
+   df$Claim_id <- paste(sep = "_",
+                        "Claim",
+                        df$Reserve_class,
+                        last_orig_year - df$Origin_year + 1)
+   df$Original_payment <- apply_index(threshold + 1,
+                                      index_year,
+                                      df$Origin_year,
+                                      indices)
+   df <- as.data.frame(df)
 
 
    # prepare dataframe claims_data to use common functions

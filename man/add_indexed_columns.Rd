@@ -20,11 +20,9 @@ This step uses the dataframe indices to index every payment and every reserve to
 }
 \examples{
 # this example uses data provided with this package
-library(dplyr)
-minimal_claims_data_xmpl \%>\%
-   reduce_data(indices_xmpl, 400000) \%>\%
-   add_missing_years(2023) \%>\%
-   add_columns() \%>\%
-   add_indexed_columns(indices_xmpl)
+reduced <- reduce_data(minimal_claims_data_xmpl, indices_xmpl, 400000)
+missing_years <- add_missing_years(reduced, 2023)
+columns <- add_columns(missing_years)
+add_indexed_columns(columns, indices_xmpl)
 
 }

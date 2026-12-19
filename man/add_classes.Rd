@@ -21,13 +21,11 @@ The columns \code{Entry_reserve_class} and \code{Exit_reserve_class} can now be 
 }
 \examples{
 # this example uses data provided with this package
-library(dplyr)
-new_data <- minimal_claims_data_xmpl \%>\%
-   reduce_data(indices_xmpl, 400000) \%>\%
-   add_missing_years(2023) \%>\%
-   add_columns() \%>\%
-   add_indexed_columns(indices_xmpl) \%>\%
-   filter_large_claims(400000, 1989, 3) \%>\%
-   add_classes(c(1, 200001, 400001, 700001, 1400001))
+reduced <- reduce_data(minimal_claims_data_xmpl, indices_xmpl, 400000)
+missing_years <- add_missing_years(reduced, 2023)
+columns <- add_columns(missing_years)
+indexed <- add_indexed_columns(columns, indices_xmpl)
+filtered <- filter_large_claims(indexed, 400000, 1989, 3)
+new_data <- add_classes(filtered, c(1, 200001, 400001, 700001, 1400001))
 head(new_data)
 }
