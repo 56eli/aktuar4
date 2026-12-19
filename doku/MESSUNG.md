@@ -57,6 +57,24 @@ Reihenfolge wie die R-Rechnung. Der Zustand `.Random.seed` nach dem Lauf ist bei
 - Die Zeiten enthalten die Datenaufbereitung in `sicr()` und die Ausgabe der Zusammenfassung.
 - Bei kleinen Läufen überwiegt dieser feste Anteil: Bei 20 Simulationen braucht aktuar4 16 ms je Simulation.
 
+**Start im Offline-Zip:** Gemessen am 19.12.2026 auf br1, Chromium headless, Seite mit `?auto=1` (der
+Beispiellauf mit 100 Simulationen beginnt sofort bei „Bereit“). Je Variante 6 Kaltstarts mit leerem Browserprofil,
+abwechselnd alt und neu, Median:
+
+| | Stand `091ade0` | Stand mit festem Port, ohne dplyr/tidyr |
+|---|---:|---:|
+| bis „Bereit“, erster Start | 19,4 s | 13,0 s |
+| bis „Bereit“, 2. und 3. Start (je 4) | 16,8–26,0 s | 5,5–7,1 s |
+| bis zum Ergebnis des ersten Laufs, erster Start | 31,3 s | 30,5 s |
+| Paketdateien im Ordner | 33 | 22 |
+
+- **Weitere Starts:** `start.R` nutzt jetzt immer Port 27353 und schickt ETag-Kopfzeilen. Der Browser nimmt die
+  Pakete dann aus seinem Cache. Vorher bekam jeder Start einen neuen Port, also war jeder Start ein Kaltstart.
+- **Erster Lauf:** ggplot2 und openxlsx2 lädt die Seite nach „Bereit“ im Hintergrund. Ein sofort gestarteter Lauf
+  wartet darauf; deshalb sinkt die Zeit bis zum ersten Ergebnis weniger als die Zeit bis „Bereit“.
+- Der Rechner war während der Messung durch andere Arbeit belastet (Last 0,6–4); die Einzelwerte streuen um einige
+  Sekunden.
+
 Skripte und Rohdaten liegen in [`benchmarks/aktuar4/`](../benchmarks/aktuar4/):
 - `run.R`: ein Lauf in R.
 - `plan.sh`: alle sechs Läufe in R.

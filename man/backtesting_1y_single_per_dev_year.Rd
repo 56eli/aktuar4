@@ -33,11 +33,9 @@ basis.
 }
 \examples{
 # this example uses data provided with this package
-claims_data_old <- dplyr::filter(claims_data_xmpl,
-                                 Calendar_year <= 2022)
+claims_data_old <- claims_data_xmpl[claims_data_xmpl$Calendar_year <= 2022, ]
 
-historic_indices_old <- dplyr::filter(historic_indices_xmpl,
-                                      Calendar_year <= 2022)
+historic_indices_old <- historic_indices_xmpl[historic_indices_xmpl$Calendar_year <= 2022, ]
 
 indices_old <- expand_historic_indices(historic_indices_old,
                                        first_orig_year = 1989,

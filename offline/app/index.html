@@ -614,6 +614,7 @@ const EINGABEN = [
 ];
 let webR;
 let empfaenger = null;
+let vorladen = null;
 let webRGeneration = 0;
 let webRReady = false;
 let webRStart = false;
@@ -1514,7 +1515,7 @@ const setzeLosKnopf = (an) => {
 const warte = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const starteWebR = async ({ neustart = false } = {}) => {
   const generation = ++webRGeneration;
-  webRStart = true; webRReady = false;
+  webRStart = true; webRReady = false; vorladen = null;
   try {
     if (neustart) status('webR wird neu gestartet …', 'laeuft'); else schritt(1, 'R wird geladen');
     const base = new URL('webr/', location.href).href;
@@ -1543,7 +1544,14 @@ const starteWebR = async ({ neustart = false } = {}) => {
       if (info.bytes) await neu.FS.writeFile(`${HOME}/daten/${name}`, info.bytes);
     }
     if (!neustart) await stelleGemerkteDateienHer();
-    if (generation === webRGeneration) webRReady = true;
+    if (generation === webRGeneration) {
+      webRReady = true;
+      // Grafik- und Excel-Pakete lädt sicrcpp erst bei Bedarf; hier im Leerlauf nach „Bereit“, damit der Start
+      // kürzer ist und der erste Lauf trotzdem nicht auf sie wartet.
+      const v = neu.evalRVoid('for (p in c("ggplot2", "openxlsx2")) requireNamespace(p, quietly = TRUE)')
+        .catch(() => {}).then(() => { if (vorladen === v) vorladen = null; });
+      vorladen = v;
+    }
   } finally {
     if (generation === webRGeneration) webRStart = false;
   }
@@ -2198,6 +2206,8 @@ async function ausfuehren(code) {
   if (laeuft || webRStart || !webRReady) return false;
   // Vor jedem Lauf noch einmal prüfen, weil Jahre oder Zuordnungen sich geändert haben können.
   await pruefeEingaben();
+  // Läuft das Vorladen noch, erst darauf warten: sonst zählte es in Laufzeit, Richtwert und Stopp mit.
+  if (vorladen) { status('Pakete werden noch geladen …', 'laeuft'); await vorladen; }
   if (laeuft || webRStart || !webRReady) return false;
   const meineId = ++laufZaehler; aktiveLaufId = meineId;
   laeuft = true; laufT0 = performance.now(); setzeLosKnopf(true); markieren(null);

@@ -22,9 +22,7 @@ This step adds rows so that claims_data contains one row per calendar year betwe
 }
 \examples{
 # this example uses data provided with this package
-library(dplyr)
-minimal_claims_data_xmpl \%>\%
-   reduce_data(indices_xmpl, 400000) \%>\%
-   add_missing_years(2023)
+reduced <- reduce_data(minimal_claims_data_xmpl, indices_xmpl, 400000)
+add_missing_years(reduced, 2023)
 
 }

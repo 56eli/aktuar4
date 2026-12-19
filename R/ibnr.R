@@ -294,9 +294,6 @@ round_expected_ibnr_numbers <- function(expected_ibnr_numbers){
 #' colnames(exp_ibnr) <- 2:5
 #' ibnr_transform2dataframe(exp_ibnr)
 #'
-#' @importFrom dplyr "%>%" filter rename mutate select arrange desc
-#' @importFrom tidyr uncount
-#'
 ibnr_transform2dataframe <- function(expected_rounded_ibnr_numbers){
    values <- expected_rounded_ibnr_numbers
    fast_path <- is.matrix(values) &&
@@ -350,23 +347,38 @@ ibnr_transform2dataframe <- function(expected_rounded_ibnr_numbers){
 
 
 .ibnr_transform2dataframe_reference <- function(expected_rounded_ibnr_numbers){
-   # Setting arguments to NULL to prevent note in CMD check
-   Freq <- Var1 <- Var2 <- Origin_year <- Dev_year_of_growing_large <- Numbers <- NULL
-
    # find last origin year
    last_orig_year <- max(as.integer(rownames(expected_rounded_ibnr_numbers)))
 
-   ibnr_df <- as.data.frame(as.table(expected_rounded_ibnr_numbers)) %>% # transform to dataframe
-      rename(Origin_year = Var1, Dev_year_of_growing_large = Var2, Numbers = Freq) %>%
-      # mutate factors to integer values to apply uncount
-      mutate(Origin_year = as.integer(as.character(Origin_year)),
-             Dev_year_of_growing_large = as.integer(as.character(Dev_year_of_growing_large))) %>%
-      # uncount duplicates rows where Numbers > 1 and deletes rows with Numbers = 0
-      uncount(weights = Numbers) %>%
-      # add Dev_year_since_large
-      mutate(Dev_year_since_large = last_orig_year - Origin_year - Dev_year_of_growing_large + 2) %>%
-      arrange(desc(Origin_year), Dev_year_of_growing_large)
-   return(ibnr_df)
+   ibnr_df <- as.data.frame(as.table(expected_rounded_ibnr_numbers))
+   names(ibnr_df) <- c("Origin_year", "Dev_year_of_growing_large", "Numbers")
+   # mutate factors to integer values to apply uncount
+   ibnr_df$Origin_year <- as.integer(as.character(ibnr_df$Origin_year))
+   ibnr_df$Dev_year_of_growing_large <-
+      as.integer(as.character(ibnr_df$Dev_year_of_growing_large))
+   # uncount duplicates rows where Numbers > 1 and deletes rows with Numbers = 0
+   if (NROW(ibnr_df) > 0L) {
+      ibnr_df <- ibnr_df[rep(seq_len(NROW(ibnr_df)), ibnr_df$Numbers), ,
+                         drop = FALSE]
+   }
+   ibnr_df$Numbers <- NULL
+   # add Dev_year_since_large
+   ibnr_df$Dev_year_since_large <-
+      last_orig_year - ibnr_df$Origin_year -
+      ibnr_df$Dev_year_of_growing_large + 2
+   order_index <- order(-ibnr_df$Origin_year,
+                        ibnr_df$Dev_year_of_growing_large,
+                        na.last = TRUE, method = "radix")
+   ibnr_df <- ibnr_df[order_index, , drop = FALSE]
+   n_rows <- NROW(ibnr_df)
+   row_names <- if (n_rows == 0L) integer(0) else c(NA_integer_, -n_rows)
+   result <- list(Origin_year = ibnr_df$Origin_year,
+                  Dev_year_of_growing_large = ibnr_df$Dev_year_of_growing_large,
+                  Dev_year_since_large = ibnr_df$Dev_year_since_large)
+   attributes(result) <- list(row.names = row_names,
+                              names = names(result),
+                              class = "data.frame")
+   return(result)
 }
 
 
@@ -505,7 +517,6 @@ generate_ibnr_pools <- function(large_claims_list,
 #'              exposure_xmpl,
 #'              2014:2023)
 #'
-#' @importFrom dplyr "%>%"
 prepare_ibnr <- function(large_claims_list,
                          first_orig_year,
                          last_orig_year,
@@ -522,10 +533,10 @@ prepare_ibnr <- function(large_claims_list,
                                  first_orig_year,
                                  last_orig_year,
                                  exposure,
-                                 years_for_ibnr_pools) %>%
-      get_expected_ibnr_numbers(exposure) %>%
-      round_expected_ibnr_numbers() %>%
-      ibnr_transform2dataframe()
+                                 years_for_ibnr_pools)
+   df <- get_expected_ibnr_numbers(df, exposure)
+   df <- round_expected_ibnr_numbers(df)
+   df <- ibnr_transform2dataframe(df)
 
    pools <- generate_ibnr_pools(large_claims_list,
                                 first_orig_year,

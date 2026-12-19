@@ -1,3 +1,12 @@
+# Base replacement for dplyr::filter used on data passed to ggplot layers.
+.subset_plot_rows <- function(data, keep) {
+   result <- data[which(keep), , drop = FALSE]
+   if (NROW(result) > 0L) {
+      attr(result, "row.names") <- c(NA_integer_, -NROW(result))
+   }
+   .reorder_df_attrs(result)
+}
+
 #' Generates plot to identify special claims
 #'
 #' @description
@@ -42,8 +51,6 @@
 #'          last_orig_year = 2023,
 #'          selected_reserve_classes = 4:5,
 #'          special_claims = NULL)
-#' @importFrom ggplot2 ggplot aes geom_point scale_fill_manual theme_minimal theme labs element_text element_blank
-#' geom_hline geom_vline annotate scale_y_continuous scale_x_discrete position_jitter position_nudge
 plot_identify_special_claims <- function(pools,
                                          extended_claims_data,
                                          first_orig_year,
@@ -107,43 +114,43 @@ plot_identify_special_claims <- function(pools,
                                    levels = 2:start_of_tail)
 
 
-   ggplot(data, aes(x = Development_year, y = Reserve)) +
-      geom_point(data = subset(data, Mapping == "Pools"),
-                 aes(fill = Mapping),
-                 position = position_jitter(width = 0.175, height = 0),
+   ggplot2::ggplot(data, ggplot2::aes(x = Development_year, y = Reserve)) +
+      ggplot2::geom_point(data = subset(data, Mapping == "Pools"),
+                 ggplot2::aes(fill = Mapping),
+                 position = ggplot2::position_jitter(width = 0.175, height = 0),
                  shape = 21,
                  size = 4,
                  color = "#0d0d0d",
                  alpha = 0.8) +
-      geom_point(data = subset(data, Mapping != "Pools"),
-                 aes(fill = Mapping),
-                 position = position_nudge(x = 0.45),
+      ggplot2::geom_point(data = subset(data, Mapping != "Pools"),
+                 ggplot2::aes(fill = Mapping),
+                 position = ggplot2::position_nudge(x = 0.45),
                  shape = 21,
                  size = 4,
                  color = "#0d0d0d") +
-      scale_fill_manual(name = NULL, # no legend title
+      ggplot2::scale_fill_manual(name = NULL, # no legend title
                         values = c("Large claim" = "#c1d7fe",
                                    "Special claim" = "#03368e",
                                    "Pools" = "#f87217"),
                         breaks = c("Pools", "Large claim", "Special claim")) +  #changes order
-      theme_minimal() +
-      theme(plot.title = element_text(hjust = .5),
-            plot.subtitle = element_text(hjust = .5),
-            panel.grid = element_blank(),
-            axis.text.x = element_text(hjust = -.5)) +
-      scale_x_discrete(limits = c(1, levels(data$Development_year)),
+      ggplot2::theme_minimal() +
+      ggplot2::theme(plot.title = ggplot2::element_text(hjust = .5),
+            plot.subtitle = ggplot2::element_text(hjust = .5),
+            panel.grid = ggplot2::element_blank(),
+            axis.text.x = ggplot2::element_text(hjust = -.5)) +
+      ggplot2::scale_x_discrete(limits = c(1, levels(data$Development_year)),
                        labels = c("",2:(start_of_tail - 1), "Tail")) +
-      scale_y_continuous(limits = range(data$Reserve),
+      ggplot2::scale_y_continuous(limits = range(data$Reserve),
                          labels = function(x) format(x / 1e6, big.mark = ".", decimal.mark = ",", nsmall = 1)) +
-      labs(x = "Development Year",
+      ggplot2::labs(x = "Development Year",
            y = "Indexed Entry Reserve (in Mio.)",
            title = "Observations in pools vs. claims to simulate",
            subtitle = "Indexed entry reserves") +
-      geom_hline(yintercept = reserve_classes,
+      ggplot2::geom_hline(yintercept = reserve_classes,
                  linetype = "dotted") +
-      geom_vline(xintercept = 1:(start_of_tail - 1) + 0.65,
+      ggplot2::geom_vline(xintercept = 1:(start_of_tail - 1) + 0.65,
                  linetype = "dotted") +
-      annotate(geom = "text",
+      ggplot2::annotate(geom = "text",
                x = 1,
                y = reserve_classes,
                label = paste("class ", 1:length(reserve_classes)),
@@ -205,9 +212,6 @@ plot_identify_special_claims <- function(pools,
 #' p <- plot_reserve_vs_be(
 #'          large_claims_list = large_claims_list,
 #'          sim_result = sim_result)
-#' @importFrom ggplot2 ggplot aes geom_bar scale_fill_manual theme_minimal theme labs element_text element_blank
-#' scale_y_continuous scale_x_continuous position_dodge
-#' @importFrom tidyr pivot_longer
 #' @importFrom stats aggregate
 #' @importFrom grDevices rgb
 plot_reserve_vs_be <- function(large_claims_list,
@@ -239,108 +243,116 @@ plot_reserve_vs_be <- function(large_claims_list,
    max_dev_year <- max(data_dy$Dev_year_since_large)
 
    ## pivot longer for ggplot usage
-   # first per reserve class
-   data_rc_longer <- pivot_longer(data_rc,
-                                  cols = c(Best_Estimate,
-                                           Cl_reserve),
-                                  names_to = "Variable",
-                                  values_to = "Value")
+   # first per reserve class (base replacement for tidyr::pivot_longer)
+   n_rc <- NROW(data_rc)
+   rc_row <- rep(seq_len(n_rc), each = 2L)
+   rc_col <- rep(1:2, times = n_rc)
+   rc_values <- cbind(data_rc$Best_Estimate, data_rc$Cl_reserve)
+   data_rc_longer <- data.frame(
+      Exit_reserve_class = data_rc$Exit_reserve_class[rc_row],
+      Variable = c("Best_Estimate", "Cl_reserve")[rc_col],
+      Value = rc_values[cbind(rc_row, rc_col)]
+   )
 
    # then per development year
-   data_dy_longer <- pivot_longer(data_dy,
-                                  cols = c(Best_Estimate,
-                                           Cl_reserve),
-                                  names_to = "Variable",
-                                  values_to = "Value")
+   n_dy <- NROW(data_dy)
+   dy_row <- rep(seq_len(n_dy), each = 2L)
+   dy_col <- rep(1:2, times = n_dy)
+   dy_values <- cbind(data_dy$Best_Estimate, data_dy$Cl_reserve)
+   data_dy_longer <- data.frame(
+      Dev_year_since_large = data_dy$Dev_year_since_large[dy_row],
+      Variable = c("Best_Estimate", "Cl_reserve")[dy_col],
+      Value = dy_values[cbind(dy_row, dy_col)]
+   )
 
    ## generate plots
    # first per reserve class
    plot_rc <-
-      ggplot(data_rc_longer,
-             aes(
+      ggplot2::ggplot(data_rc_longer,
+             ggplot2::aes(
                 x = Exit_reserve_class,
                 y = Value,
                 fill = Variable
              )
       ) +
-      geom_bar(
+      ggplot2::geom_bar(
          stat = "identity",
-         position = position_dodge()
+         position = ggplot2::position_dodge()
       ) +
-      labs(
+      ggplot2::labs(
          x = "Reserve class",
          y = "Reserves (EUR million)",
          fill = NULL,
          title = "Best estimates und reserves per reserve class"
       ) +
-      scale_fill_manual(
+      ggplot2::scale_fill_manual(
          values = c("Best_Estimate" = col1,
                     "Cl_reserve" = col2),
          labels = c("Best_Estimate" = "Best Estimates",
                     "Cl_reserve" = "Claims reserves")
       ) +
-      scale_x_continuous(
+      ggplot2::scale_x_continuous(
          labels = 0:(max_reserve_class + 1),
          breaks = 0:(max_reserve_class + 1)
       ) +
-      scale_y_continuous(
+      ggplot2::scale_y_continuous(
          labels = function(x) format(x / 1e6,
                                      big.mark = ".",
                                      decimal.mark = ",",
                                      scientific = FALSE)
       ) +
-      theme_minimal(
+      ggplot2::theme_minimal(
       ) +
-      theme(
+      ggplot2::theme(
          legend.position = "right",
-         plot.title = element_text(hjust = 0.5),
-         panel.grid.minor.y = element_blank(),
-         panel.grid.minor.x = element_blank(),
-         panel.grid.major.x = element_blank()
+         plot.title = ggplot2::element_text(hjust = 0.5),
+         panel.grid.minor.y = ggplot2::element_blank(),
+         panel.grid.minor.x = ggplot2::element_blank(),
+         panel.grid.major.x = ggplot2::element_blank()
       )
 
    plot_dy <-
-      ggplot(data_dy_longer,
-             aes(
+      ggplot2::ggplot(data_dy_longer,
+             ggplot2::aes(
                 x = Dev_year_since_large,
                 y = Value,
                 fill = Variable
              )
       ) +
-      geom_bar(
+      ggplot2::geom_bar(
          stat = "identity",
-         position = position_dodge()
+         position = ggplot2::position_dodge()
       ) +
-      labs(
+      ggplot2::labs(
          x = "Development Year",
          y = "Reserves (EUR million)",
          fill = NULL,
          title = "Best estimates und reserves per development year"
       ) +
-      scale_fill_manual(
+      ggplot2::scale_fill_manual(
          values = c("Best_Estimate" = col1,
                     "Cl_reserve" = col2),
          labels = c("Best_Estimate" = "Best Estimates",
                     "Cl_reserve" = "Claims reserves")
       ) +
-      scale_x_continuous(
+      ggplot2::scale_x_continuous(
          labels = 1:(max_dev_year + 1),
          breaks = 1:(max_dev_year + 1)
       ) +
-      scale_y_continuous(
+      ggplot2::scale_y_continuous(
          labels = function(x) format(x / 1e6,
                                      big.mark = ".",
                                      decimal.mark = ",",
                                      scientific = FALSE)
       ) +
-      theme_minimal(
+      ggplot2::theme_minimal(
       ) +
-      theme(
+      ggplot2::theme(
          legend.position = "right",
-         plot.title = element_text(hjust = 0.5),
-         panel.grid.minor.y = element_blank(),
-         panel.grid.minor.x = element_blank(),
-         panel.grid.major.x = element_blank()
+         plot.title = ggplot2::element_text(hjust = 0.5),
+         panel.grid.minor.y = ggplot2::element_blank(),
+         panel.grid.minor.x = ggplot2::element_blank(),
+         panel.grid.major.x = ggplot2::element_blank()
       )
 
    return(list(plot_rc = plot_rc,
@@ -400,9 +412,6 @@ plot_reserve_vs_be <- function(large_claims_list,
 #'    indices = indices_xmpl,
 #'    age_shift = age_shift_xmpl,
 #'    mortality = mortality_xmpl)
-#' @importFrom ggplot2 ggplot aes geom_rect geom_segment geom_point position_jitter
-#' scale_fill_manual scale_colour_manual scale_alpha_manual scale_y_reverse scale_x_continuous
-#' labs theme theme_minimal element_text element_blank guides guide_legend
 #' @importFrom grDevices rgb
 plot_reserve_vs_be_per_claim <- function(last_orig_year,
                                          pools,
@@ -520,135 +529,135 @@ plot_reserve_vs_be_per_claim <- function(last_orig_year,
       fill = c(1:(n_rc - 1)))
 
    plot_pretail <-
-      ggplot(large_claims_list_pretail,
-             aes(y = Dev_year_since_large,
+      ggplot2::ggplot(large_claims_list_pretail,
+             ggplot2::aes(y = Dev_year_since_large,
                  x = Cl_reserve)) +
-      geom_rect(data = rect_data_pretail,
-                aes(xmin = xmin,
+      ggplot2::geom_rect(data = rect_data_pretail,
+                ggplot2::aes(xmin = xmin,
                     xmax = xmax,
                     ymin = (start_of_tail - 1) - 0.5,
                     ymax = (start_of_tail - 1),
                     fill = factor(fill, levels = n_rc:1)),
                 inherit.aes = FALSE) +
-      geom_rect(data = rect_data_pretail,
-                aes(xmin = xmin,
+      ggplot2::geom_rect(data = rect_data_pretail,
+                ggplot2::aes(xmin = xmin,
                     xmax = xmax,
                     ymin = 0,
                     ymax = 0.5,
                     fill = factor(fill, levels = n_rc:1)),
                 inherit.aes = FALSE) +
-      geom_segment(data = df_rc,
-                   aes(alpha = "Best Estimate",
+      ggplot2::geom_segment(data = df_rc,
+                   ggplot2::aes(alpha = "Best Estimate",
                        x = height,
                        xend = height,
                        y = 0,
                        yend = (start_of_tail - 1),
                        colour = factor(name, levels = n_rc:1)),
                    linetype = 4) +
-      geom_rect(data = intervals_pretail[intervals_pretail$Reserve_class > 0,],
-                aes(xmin = x_start,
+      ggplot2::geom_rect(data = intervals_pretail[intervals_pretail$Reserve_class > 0,],
+                ggplot2::aes(xmin = x_start,
                     xmax = x_end,
                     ymin = y_start,
                     ymax = y_end,
                     colour = factor(Reserve_class, levels = n_rc:1)),
                 linewidth = 1,
                 inherit.aes = FALSE) +
-      geom_point(position = position_jitter(width = 0,
+      ggplot2::geom_point(position = ggplot2::position_jitter(width = 0,
                                             height = 0.2),
-                 aes(alpha = "Reserve per claim",
+                 ggplot2::aes(alpha = "Reserve per claim",
                      colour = factor(Exit_reserve_class)),
                  size = 2,
                  shape = 1) +
-      scale_fill_manual(values = palette) +
-      scale_colour_manual(values = palette) +
-      scale_y_reverse(limits = c((start_of_tail - 1), 0),
+      ggplot2::scale_fill_manual(values = palette) +
+      ggplot2::scale_colour_manual(values = palette) +
+      ggplot2::scale_y_reverse(limits = c((start_of_tail - 1), 0),
                       breaks = seq((start_of_tail - 1) - 1, 1, -1)) +
-      scale_x_continuous(limits = c(0, max_reserve_pretail),
+      ggplot2::scale_x_continuous(limits = c(0, max_reserve_pretail),
                          breaks = seq(0, max_reserve_pretail, by = 5e5),
                          labels = format(seq(0, max_reserve_pretail, by = 5e5) * 1e-6,
                                          nsmall = 1)) +
-      labs(title = "Reserves overview",
+      ggplot2::labs(title = "Reserves overview",
            y = "Development year",
            x = "Reserves (EUR million)") +
-      theme_minimal() +
-      theme(plot.title = element_text(hjust = 0.5),
-            panel.grid.major.y = element_blank(),
-            panel.grid.major.x = element_blank(),
-            panel.grid.minor.x = element_blank()) +
-      scale_alpha_manual(name = NULL,
+      ggplot2::theme_minimal() +
+      ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5),
+            panel.grid.major.y = ggplot2::element_blank(),
+            panel.grid.major.x = ggplot2::element_blank(),
+            panel.grid.minor.x = ggplot2::element_blank()) +
+      ggplot2::scale_alpha_manual(name = NULL,
                          values = c(1, 1),
                          breaks = c("Reserve per claim", "Best Estimate"),
-                         guide = guide_legend(override.aes = list(linetype = c(NA, "solid"),
+                         guide = ggplot2::guide_legend(override.aes = list(linetype = c(NA, "solid"),
                                                                   shape = c("circle open", NA),
                                                                   color = c("black", "black"),
                                                                   linewidth = c(3, 1.5)))) +
-      guides(color = "none", fill = "none")
+      ggplot2::guides(color = "none", fill = "none")
 
 
    plot_tail <-
-      ggplot(large_claims_list_tail,
-             aes(y = Dev_year_since_large,
+      ggplot2::ggplot(large_claims_list_tail,
+             ggplot2::aes(y = Dev_year_since_large,
                  x = Cl_reserve)) +
-      geom_rect(data = rect_data_tail,
-                aes(xmin = xmin,
+      ggplot2::geom_rect(data = rect_data_tail,
+                ggplot2::aes(xmin = xmin,
                     xmax = xmax,
                     ymin = end_of_tail - 0.5,
                     ymax = end_of_tail,
                     fill = factor(fill, levels = n_rc:1)),
                 inherit.aes = FALSE) +
-      geom_rect(data = rect_data_tail,
-                aes(xmin = xmin,
+      ggplot2::geom_rect(data = rect_data_tail,
+                ggplot2::aes(xmin = xmin,
                     xmax = xmax,
                     ymin = (start_of_tail - 1) - 1,
                     ymax = (start_of_tail - 1) - 0.5,
                     fill = factor(fill, levels = n_rc:1)),
                 inherit.aes = FALSE) +
-      geom_segment(data = df_rc,
-                   aes(alpha = "Best Estimate",
+      ggplot2::geom_segment(data = df_rc,
+                   ggplot2::aes(alpha = "Best Estimate",
                        x = height,
                        xend = height,
                        y = (start_of_tail - 1),
                        yend = end_of_tail,
                        colour = factor(name, levels = n_rc:1)),
                    linetype = 4) +
-      geom_rect(data = intervals_tail[intervals_tail$Reserve_class > 0,],
-                aes(xmin = x_start,
+      ggplot2::geom_rect(data = intervals_tail[intervals_tail$Reserve_class > 0,],
+                ggplot2::aes(xmin = x_start,
                     xmax = x_end,
                     ymin = y_start,
                     ymax = y_end,
                     colour = factor(Reserve_class, levels = n_rc:1)),
                 linewidth = 1,
                 inherit.aes = FALSE) +
-      geom_point(position = position_jitter(width = 0,
+      ggplot2::geom_point(position = ggplot2::position_jitter(width = 0,
                                             height = 0.2),
-                 aes(alpha = "Reserve per claim",
+                 ggplot2::aes(alpha = "Reserve per claim",
                      colour = factor(Exit_reserve_class)),
                  size = 2,
                  shape = 1) +
-      scale_fill_manual(values = palette) +
-      scale_colour_manual(values = palette) +
-      scale_y_reverse(limits = c(end_of_tail, (start_of_tail - 1) - 1),
+      ggplot2::scale_fill_manual(values = palette) +
+      ggplot2::scale_colour_manual(values = palette) +
+      ggplot2::scale_y_reverse(limits = c(end_of_tail, (start_of_tail - 1) - 1),
                       breaks = seq(end_of_tail - 1, (start_of_tail - 1), -1)) +
-      scale_x_continuous(limits = c(0, max_reserve_tail),
+      ggplot2::scale_x_continuous(limits = c(0, max_reserve_tail),
                          breaks = seq(0, max_reserve_tail, by = 5e5),
                          labels = format(seq(0, max_reserve_tail, by = 5e5) * 1e-6,
                                          nsmall = 1)) +
-      labs(title = "Reserves overview",
+      ggplot2::labs(title = "Reserves overview",
            y = "Development year",
            x = "Reserves (EUR million)") +
-      theme_minimal() +
-      theme(plot.title = element_text(hjust = 0.5),
-            panel.grid.major.y = element_blank(),
-            panel.grid.major.x = element_blank(),
-            panel.grid.minor.x = element_blank()) +
-      scale_alpha_manual(name = NULL,
+      ggplot2::theme_minimal() +
+      ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5),
+            panel.grid.major.y = ggplot2::element_blank(),
+            panel.grid.major.x = ggplot2::element_blank(),
+            panel.grid.minor.x = ggplot2::element_blank()) +
+      ggplot2::scale_alpha_manual(name = NULL,
                          values = c(1, 1),
                          breaks = c("Reserve per claim", "Best Estimate"),
-                         guide = guide_legend(override.aes = list(linetype = c(NA, "solid"),
+                         guide = ggplot2::guide_legend(override.aes = list(linetype = c(NA, "solid"),
                                                                   shape = c("circle open", NA),
                                                                   color = c("black", "black"),
                                                                   linewidth = c(3, 1.5)))) +
-      guides(color = "none", fill = "none")
+      ggplot2::guides(color = "none", fill = "none")
 
    return(list(plot_pretail = plot_pretail,
                plot_tail = plot_tail))
@@ -699,8 +708,6 @@ plot_reserve_vs_be_per_claim <- function(last_orig_year,
 #'                                           last_orig_year = 2023)
 #' p <- plot_pools_overview(pools = pools,
 #'                          large_claims_list = large_claims_list)
-#' @importFrom ggplot2 ggplot aes geom_bar scale_fill_manual labs theme_minimal theme
-#' element_text element_blank geom_text position_stack scale_y_continuous coord_polar
 #' @importFrom stats aggregate
 #' @importFrom grDevices rgb
 plot_pools_overview <- function(pools,
@@ -735,32 +742,32 @@ plot_pools_overview <- function(pools,
 
    # numbers of observations overview
    plot_obs_numbers <-
-      ggplot(
+      ggplot2::ggplot(
          df_pool_sizes,
-         aes(x = Development_year,
+         ggplot2::aes(x = Development_year,
              y = Observations,
              fill = Reserve_class)
       ) +
-      geom_bar(
+      ggplot2::geom_bar(
          stat = "identity",
          position = "stack"
       ) +
-      scale_fill_manual(
+      ggplot2::scale_fill_manual(
          values = palette
       ) +
-      labs(
+      ggplot2::labs(
          x = "Development year since large",
          y = NULL,
          title = "Number of historic observations"
       ) +
-      theme_minimal() +
-      theme(
-         plot.title = element_text(hjust = 0.5),
-         panel.grid = element_blank()
+      ggplot2::theme_minimal() +
+      ggplot2::theme(
+         plot.title = ggplot2::element_text(hjust = 0.5),
+         panel.grid = ggplot2::element_blank()
       ) +
-      geom_text(
-         aes(label = Observations),
-         position = position_stack(vjust = 0.5),
+      ggplot2::geom_text(
+         ggplot2::aes(label = Observations),
+         position = ggplot2::position_stack(vjust = 0.5),
          col = "white",
          size = 3.5,
          fontface = "italic"
@@ -778,40 +785,40 @@ plot_pools_overview <- function(pools,
 
    # simple stack plot
    plot_stack <-
-      ggplot(data,
-             aes(x = 1,
+      ggplot2::ggplot(data,
+             ggplot2::aes(x = 1,
                  y = Value,
                  fill = Category)
       ) +
-      geom_bar(
+      ggplot2::geom_bar(
          stat = "identity",
          position = "stack"
       ) +
-      labs(
+      ggplot2::labs(
          x = NULL,
          y = "EUR million",
          title = NULL
       ) +
-      scale_fill_manual(
+      ggplot2::scale_fill_manual(
          values = palette
       ) +
-      theme_minimal() +
-      scale_y_continuous(
+      ggplot2::theme_minimal() +
+      ggplot2::scale_y_continuous(
          breaks = reserve_classes/1e6,
          labels = round(reserve_classes/1e6, 1)
       ) +
-      geom_text(
-         aes(label = Category),
-         position = position_stack(vjust = 0.5),
+      ggplot2::geom_text(
+         ggplot2::aes(label = Category),
+         position = ggplot2::position_stack(vjust = 0.5),
          col = "white",
          size = 3.5,
          fontface = "bold"
       ) +
-      theme(
-         axis.text.x = element_blank(),
-         axis.ticks.x = element_blank(),
-         panel.grid = element_blank(),
-         axis.title.x = element_blank(),
+      ggplot2::theme(
+         axis.text.x = ggplot2::element_blank(),
+         axis.ticks.x = ggplot2::element_blank(),
+         panel.grid = ggplot2::element_blank(),
+         axis.title.x = ggplot2::element_blank(),
          legend.position = "none"
       )
 
@@ -834,37 +841,37 @@ plot_pools_overview <- function(pools,
              levels = rev(levels(reserves_allocation$Exit_reserve_class)))
 
    plot_reserves_allocation <-
-      ggplot(
+      ggplot2::ggplot(
          reserves_allocation,
-         aes(x = "",
+         ggplot2::aes(x = "",
              y = Cl_reserve,
              fill = Exit_reserve_class)
       ) +
-      geom_bar(
+      ggplot2::geom_bar(
          stat = "identity",
          width = 1,
          linewidth = 1,
          color = "white"
       ) +
-      coord_polar(theta = "y") +
-      scale_fill_manual(values = palette) +
-      geom_text(
-         aes(label = Exit_reserve_class),
-         position = position_stack(vjust = 0.5),
+      ggplot2::coord_polar(theta = "y") +
+      ggplot2::scale_fill_manual(values = palette) +
+      ggplot2::geom_text(
+         ggplot2::aes(label = Exit_reserve_class),
+         position = ggplot2::position_stack(vjust = 0.5),
          col = "white",
          size = 3.5,
          fontface = "bold"
       ) +
-      labs(
+      ggplot2::labs(
          x = NULL,
          y = NULL,
          title = "Reserves"
       ) +
-      theme_minimal() +
-      theme(
-         plot.title = element_text(hjust = 0.5),
-         axis.text.x = element_blank(),
-         panel.grid = element_blank(),
+      ggplot2::theme_minimal() +
+      ggplot2::theme(
+         plot.title = ggplot2::element_text(hjust = 0.5),
+         axis.text.x = ggplot2::element_blank(),
+         panel.grid = ggplot2::element_blank(),
          legend.position = "none"
       )
 
@@ -889,38 +896,38 @@ plot_pools_overview <- function(pools,
 
 
    plot_numbers_allocation <-
-      ggplot(
+      ggplot2::ggplot(
          numbers_allocation,
-         aes(
+         ggplot2::aes(
             x = "",
             y = Cl_reserve,
             fill = Exit_reserve_class)
       ) +
-      geom_bar(
+      ggplot2::geom_bar(
          stat = "identity",
          width = 1,
          linewidth = 1,
          color = "white"
       ) +
-      coord_polar(theta = "y") +
-      scale_fill_manual(values = palette) +
-      geom_text(
-         aes(label = Exit_reserve_class),
-         position = position_stack(vjust = 0.5),
+      ggplot2::coord_polar(theta = "y") +
+      ggplot2::scale_fill_manual(values = palette) +
+      ggplot2::geom_text(
+         ggplot2::aes(label = Exit_reserve_class),
+         position = ggplot2::position_stack(vjust = 0.5),
          col = "white",
          size = 3.5,
          fontface = "bold"
       ) +
-      labs(
+      ggplot2::labs(
          x = NULL,
          y = NULL,
          title = "Number of open claims"
       ) +
-      theme_minimal() +
-      theme(
-         plot.title = element_text(hjust = 0.5),
-         axis.text.x = element_blank(),
-         panel.grid = element_blank(),
+      ggplot2::theme_minimal() +
+      ggplot2::theme(
+         plot.title = ggplot2::element_text(hjust = 0.5),
+         axis.text.x = ggplot2::element_blank(),
+         panel.grid = ggplot2::element_blank(),
          legend.position = "none"
       )
    return(
@@ -1222,11 +1229,9 @@ sicr_series <- function(n,
 #'
 #' @examples
 #' # this example uses data provided with this package
-#' claims_data_old <- dplyr::filter(claims_data_xmpl,
-#'                                  Calendar_year <= 2022)
+#' claims_data_old <- claims_data_xmpl[claims_data_xmpl$Calendar_year <= 2022, ]
 #'
-#' historic_indices_old <- dplyr::filter(historic_indices_xmpl,
-#'                                       Calendar_year <= 2022)
+#' historic_indices_old <- historic_indices_xmpl[historic_indices_xmpl$Calendar_year <= 2022, ]
 #'
 #' indices_old <- expand_historic_indices(historic_indices_old,
 #'                                        first_orig_year = 1989,
@@ -1283,10 +1288,6 @@ sicr_series <- function(n,
 #' g <- backtesting_1y_per_reserve_class(sim_result_series_old = series,
 #'                                       extended_claims_data_new = extended_claims_data_new)
 #' @importFrom stats quantile
-#' @importFrom dplyr tibble bind_rows filter summarise pull mutate
-#' @importFrom ggplot2 ggplot aes geom_bar geom_segment
-#' scale_fill_manual guides guide_legend scale_color_manual
-#' theme_minimal labs theme element_text element_blank
 backtesting_1y_per_reserve_class <- function(sim_result_series_old,
                                              extended_claims_data_new) {
 
@@ -1304,69 +1305,79 @@ backtesting_1y_per_reserve_class <- function(sim_result_series_old,
    n_rc <- max(large_claims_list$Exit_reserve_class)
 
    # Create dataframe
-   df_backtesting <- lapply(0:n_rc, function(rc) {
+   type_labels <- c("Expected", "Q1", "Q10", "Q25", "Q75", "Q90", "Q99", "Actual")
+   q_probs <- c(0.01, 0.1, 0.25, 0.75, 0.9, 0.99)
+   n_groups <- n_rc + 1L
+   reserve_class_values <- character(n_groups * 8L)
+   type_values <- character(n_groups * 8L)
+   value_values <- numeric(n_groups * 8L)
+   group_index <- 0L
+   for (rc in 0:n_rc) {
+      group_index <- group_index + 1L
       v_idx <- which(large_claims_list$Exit_reserve_class == rc)
 
       # summarize per reserve class
       series_sum <- colSums(sim_result_series_old[v_idx, 1, , drop = FALSE])
 
       # calculate quantiles
-      q <- quantile(series_sum, probs = c(0.01, 0.1, 0.25, 0.75, 0.9, 0.99))
+      q <- quantile(series_sum, probs = q_probs)
 
       # calculate actual value
-      actual_val <- extended_claims_data_new %>%
-         filter(Claim_id %in% large_claims_list$Claim_id[v_idx],
-                Calendar_year == last_orig_year) %>%
-         summarise(sum = sum(Ind_cl_payment_cal)) %>%
-         pull(sum)
+      keep_actual <- which(
+         extended_claims_data_new$Claim_id %in% large_claims_list$Claim_id[v_idx] &
+            extended_claims_data_new$Calendar_year == last_orig_year)
+      actual_val <- sum(extended_claims_data_new$Ind_cl_payment_cal[keep_actual])
 
-      # combine to tibble
-      tibble(
-         Reserve_class = as.character(rc),
-         Type = c("Expected", "Q1", "Q10", "Q25", "Q75", "Q90", "Q99", "Actual"),
-         Value = c(
-            mean(series_sum),
-            q[1],
-            q[2] - q[1],
-            q[3] - q[2],
-            q[4] - q[3],
-            q[5] - q[4],
-            q[6] - q[5],
-            actual_val
-         )
+      rows <- (group_index - 1L) * 8L + seq_len(8L)
+      reserve_class_values[rows] <- as.character(rc)
+      type_values[rows] <- type_labels
+      value_values[rows] <- c(
+         mean(series_sum),
+         q[1],
+         q[2] - q[1],
+         q[3] - q[2],
+         q[4] - q[3],
+         q[5] - q[4],
+         q[6] - q[5],
+         actual_val
       )
-   }) %>%
-      bind_rows() %>%
-      mutate(
-         Type = factor(Type,
-                       levels = c("Q99",
-                                  "Q90",
-                                  "Q75",
-                                  "Q25",
-                                  "Q10",
-                                  "Q1",
-                                  "Expected",
-                                  "Actual")),
-         Reserve_class = factor(Reserve_class,
-                                levels = as.character(0:n_rc))
-      ) %>%
-      as.data.frame()
+   }
+   df_backtesting <- data.frame(
+      Reserve_class = reserve_class_values,
+      Type = factor(type_values,
+                    levels = c("Q99",
+                               "Q90",
+                               "Q75",
+                               "Q25",
+                               "Q10",
+                               "Q1",
+                               "Expected",
+                               "Actual")),
+      Value = value_values
+   )
+   df_backtesting$Reserve_class <- factor(df_backtesting$Reserve_class,
+                                          levels = as.character(0:n_rc))
+   df_backtesting <- as.data.frame(df_backtesting)
 
 
 
-   ggplot(df_backtesting, aes(x = as.factor(Reserve_class),
+   ggplot2::ggplot(df_backtesting, ggplot2::aes(x = as.factor(Reserve_class),
                               y = Value / 1e6,
                               fill = Type)) +
-      geom_bar(
-         data = filter(df_backtesting,
-                       !(Type %in% c("Expected", "Actual"))),
+      ggplot2::geom_bar(
+         data = .subset_plot_rows(
+            df_backtesting,
+            !(df_backtesting$Type %in% c("Expected", "Actual"))
+         ),
          stat = "identity",
          alpha = 1,
          width = 0.8) +
-      geom_segment(
-         data = filter(df_backtesting,
-                       Type %in% c("Expected", "Actual")),
-         aes(
+      ggplot2::geom_segment(
+         data = .subset_plot_rows(
+            df_backtesting,
+            df_backtesting$Type %in% c("Expected", "Actual")
+         ),
+         ggplot2::aes(
             x = as.numeric(Reserve_class) - 0.25,
             xend = as.numeric(Reserve_class) + 0.25,
             y = Value / 1e6,
@@ -1375,7 +1386,7 @@ backtesting_1y_per_reserve_class <- function(sim_result_series_old,
          ),
          linewidth = 1.5
       ) +
-      scale_fill_manual(
+      ggplot2::scale_fill_manual(
          values = c(
             "Q1" = "NA",
             "Q10" = col3,
@@ -1393,13 +1404,13 @@ backtesting_1y_per_reserve_class <- function(sim_result_series_old,
             ""
          )
       ) +
-      scale_color_manual(
+      ggplot2::scale_color_manual(
          name = "",
          values = c("Expected" = "black", "Actual" = "darkorange"),
          labels = c("Expected" = "Expected", "Actual" = paste("Actual", last_orig_year))
       ) +
-      guides(
-         fill = guide_legend(
+      ggplot2::guides(
+         fill = ggplot2::guide_legend(
             override.aes = list(
                fill = c(
                   col1,
@@ -1413,20 +1424,20 @@ backtesting_1y_per_reserve_class <- function(sim_result_series_old,
             ),
             title = "Quantiles"
          ),
-         color = guide_legend(
+         color = ggplot2::guide_legend(
             order = 1
          )
       ) +
-      theme_minimal() +
-      labs(
+      ggplot2::theme_minimal() +
+      ggplot2::labs(
          x = "Reserve class",
          y = "Payments in mio.",
          title = "Actual vs. expected large claims payments"
       ) +
-      theme(
-         plot.title = element_text(hjust = 0.5),
-         panel.grid.minor.x = element_blank(),
-         panel.grid.major.x = element_blank()
+      ggplot2::theme(
+         plot.title = ggplot2::element_text(hjust = 0.5),
+         panel.grid.minor.x = ggplot2::element_blank(),
+         panel.grid.major.x = ggplot2::element_blank()
       )
 }
 
@@ -1447,11 +1458,9 @@ backtesting_1y_per_reserve_class <- function(sim_result_series_old,
 #'
 #' @examples
 #' # this example uses data provided with this package
-#' claims_data_old <- dplyr::filter(claims_data_xmpl,
-#'                                  Calendar_year <= 2022)
+#' claims_data_old <- claims_data_xmpl[claims_data_xmpl$Calendar_year <= 2022, ]
 #'
-#' historic_indices_old <- dplyr::filter(historic_indices_xmpl,
-#'                                       Calendar_year <= 2022)
+#' historic_indices_old <- historic_indices_xmpl[historic_indices_xmpl$Calendar_year <= 2022, ]
 #'
 #' indices_old <- expand_historic_indices(historic_indices_old,
 #'                                        first_orig_year = 1989,
@@ -1508,10 +1517,6 @@ backtesting_1y_per_reserve_class <- function(sim_result_series_old,
 #' g <- backtesting_1y_per_origin_year(sim_result_series_old = series,
 #'                                     extended_claims_data_new = extended_claims_data_new)
 #' @importFrom stats quantile
-#' @importFrom dplyr tibble bind_rows filter summarise pull mutate
-#' @importFrom ggplot2 ggplot aes geom_bar geom_segment
-#' scale_fill_manual guides guide_legend theme_minimal
-#' labs theme element_text element_blank scale_color_manual
 backtesting_1y_per_origin_year <- function(sim_result_series_old,
                                            extended_claims_data_new) {
 
@@ -1531,69 +1536,79 @@ backtesting_1y_per_origin_year <- function(sim_result_series_old,
       max(large_claims_list$Origin_year)
 
    # Create dataframe
-   df_backtesting <- lapply(orig_years, function(orig_year) {
+   type_labels <- c("Expected", "Q1", "Q10", "Q25", "Q75", "Q90", "Q99", "Actual")
+   q_probs <- c(0.01, 0.1, 0.25, 0.75, 0.9, 0.99)
+   n_groups <- length(orig_years)
+   origin_year_values <- character(n_groups * 8L)
+   type_values <- character(n_groups * 8L)
+   value_values <- numeric(n_groups * 8L)
+   group_index <- 0L
+   for (orig_year in orig_years) {
+      group_index <- group_index + 1L
       v_idx <- which(large_claims_list$Origin_year == orig_year)
 
       # summarize per reserve class
       series_sum <- colSums(sim_result_series_old[v_idx, 1, , drop = FALSE])
 
       # calculate quantiles
-      q <- quantile(series_sum, probs = c(0.01, 0.1, 0.25, 0.75, 0.9, 0.99))
+      q <- quantile(series_sum, probs = q_probs)
 
       # calculate actual value
-      actual_val <- extended_claims_data_new %>%
-         filter(Claim_id %in% large_claims_list$Claim_id[v_idx],
-                Calendar_year == last_orig_year) %>%
-         summarise(sum = sum(Ind_cl_payment_cal)) %>%
-         pull(sum)
+      keep_actual <- which(
+         extended_claims_data_new$Claim_id %in% large_claims_list$Claim_id[v_idx] &
+            extended_claims_data_new$Calendar_year == last_orig_year)
+      actual_val <- sum(extended_claims_data_new$Ind_cl_payment_cal[keep_actual])
 
-      # combine to tibble
-      tibble(
-         Origin_year = as.character(orig_year),
-         Type = c("Expected", "Q1", "Q10", "Q25", "Q75", "Q90", "Q99", "Actual"),
-         Value = c(
-            mean(series_sum),
-            q[1],
-            q[2] - q[1],
-            q[3] - q[2],
-            q[4] - q[3],
-            q[5] - q[4],
-            q[6] - q[5],
-            actual_val
-         )
+      rows <- (group_index - 1L) * 8L + seq_len(8L)
+      origin_year_values[rows] <- as.character(orig_year)
+      type_values[rows] <- type_labels
+      value_values[rows] <- c(
+         mean(series_sum),
+         q[1],
+         q[2] - q[1],
+         q[3] - q[2],
+         q[4] - q[3],
+         q[5] - q[4],
+         q[6] - q[5],
+         actual_val
       )
-   }) %>%
-      bind_rows() %>%
-      mutate(
-         Type = factor(Type,
-                       levels = c("Q99",
-                                  "Q90",
-                                  "Q75",
-                                  "Q25",
-                                  "Q10",
-                                  "Q1",
-                                  "Expected",
-                                  "Actual")),
-         Origin_year = factor(Origin_year,
-                              levels = as.character(orig_years))
-      ) %>%
-      as.data.frame()
+   }
+   df_backtesting <- data.frame(
+      Origin_year = origin_year_values,
+      Type = factor(type_values,
+                    levels = c("Q99",
+                               "Q90",
+                               "Q75",
+                               "Q25",
+                               "Q10",
+                               "Q1",
+                               "Expected",
+                               "Actual")),
+      Value = value_values
+   )
+   df_backtesting$Origin_year <- factor(df_backtesting$Origin_year,
+                                        levels = as.character(orig_years))
+   df_backtesting <- as.data.frame(df_backtesting)
 
 
 
-   ggplot(df_backtesting, aes(x = Origin_year,
+   ggplot2::ggplot(df_backtesting, ggplot2::aes(x = Origin_year,
                               y = Value / 1e6,
                               fill = Type)) +
-      geom_bar(
-         data = filter(df_backtesting,
-                       !(Type %in% c("Expected", "Actual"))),
+      ggplot2::geom_bar(
+         data = .subset_plot_rows(
+            df_backtesting,
+            !(df_backtesting$Type %in% c("Expected", "Actual"))
+         ),
          stat = "identity",
          alpha = 1,
          width = 0.8) +
-      geom_segment(
-         data = filter(df_backtesting,
-                       Type %in% c("Expected", "Actual")),
-         aes(
+      ggplot2::geom_segment(
+         data = .subset_plot_rows(
+            df_backtesting,
+            df_backtesting$Type %in% c("Expected", "Actual")
+         ),
+         ggplot2::aes(
             x = as.numeric(as.character(Origin_year)) - min(orig_years) + 1 - 0.25,
             xend = as.numeric(as.character(Origin_year)) - min(orig_years) + 1 + 0.25,
             y = Value / 1e6,
@@ -1602,7 +1617,7 @@ backtesting_1y_per_origin_year <- function(sim_result_series_old,
          ),
          linewidth = 1.5
       ) +
-      scale_fill_manual(
+      ggplot2::scale_fill_manual(
          values = c(
             "Q1" = "NA",
             "Q10" = col3,
@@ -1620,13 +1635,13 @@ backtesting_1y_per_origin_year <- function(sim_result_series_old,
             ""
          )
       ) +
-      scale_color_manual(
+      ggplot2::scale_color_manual(
          name = "",
          values = c("Expected" = "black", "Actual" = "darkorange"),
          labels = c("Expected" = "Expected", "Actual" = paste("Actual", last_orig_year))
       ) +
-      guides(
-         fill = guide_legend(
+      ggplot2::guides(
+         fill = ggplot2::guide_legend(
             override.aes = list(
                fill = c(
                   col1,
@@ -1640,20 +1655,20 @@ backtesting_1y_per_origin_year <- function(sim_result_series_old,
             ),
             title = "Quantiles"
          ),
-         color = guide_legend(
+         color = ggplot2::guide_legend(
             order = 1
          )
       ) +
-      theme_minimal() +
-      labs(
+      ggplot2::theme_minimal() +
+      ggplot2::labs(
          x = "Origin year",
          y = "Payments in mio.",
          title = "Actual vs. expected large claims payments"
       ) +
-      theme(
-         plot.title = element_text(hjust = 0.5),
-         panel.grid.minor.x = element_blank(),
-         panel.grid.major.x = element_blank()
+      ggplot2::theme(
+         plot.title = ggplot2::element_text(hjust = 0.5),
+         panel.grid.minor.x = ggplot2::element_blank(),
+         panel.grid.major.x = ggplot2::element_blank()
       )
 }
 
@@ -1678,11 +1693,9 @@ backtesting_1y_per_origin_year <- function(sim_result_series_old,
 #'
 #' @examples
 #' # this example uses data provided with this package
-#' claims_data_old <- dplyr::filter(claims_data_xmpl,
-#'                                  Calendar_year <= 2022)
+#' claims_data_old <- claims_data_xmpl[claims_data_xmpl$Calendar_year <= 2022, ]
 #'
-#' historic_indices_old <- dplyr::filter(historic_indices_xmpl,
-#'                                       Calendar_year <= 2022)
+#' historic_indices_old <- historic_indices_xmpl[historic_indices_xmpl$Calendar_year <= 2022, ]
 #'
 #' indices_old <- expand_historic_indices(historic_indices_old,
 #'                                        first_orig_year = 1989,
@@ -1740,10 +1753,6 @@ backtesting_1y_per_origin_year <- function(sim_result_series_old,
 #'                                         extended_claims_data_new = extended_claims_data_new,
 #'                                         reserve_class = 3,
 #'                                         dev_year = 2:16)
-#' @importFrom ggplot2 ggplot aes geom_bar geom_segment geom_point
-#' position_dodge2 scale_fill_manual guides guide_legend scale_color_manual
-#' theme_minimal labs theme element_text element_blank
-#' @importFrom dplyr sym tibble bind_rows mutate
 #' @importFrom stats quantile
 backtesting_1y_single_per_dev_year <- function(sim_result_series_old,
                                                extended_claims_data_new,
@@ -1752,14 +1761,14 @@ backtesting_1y_single_per_dev_year <- function(sim_result_series_old,
                                                label = "Claim_id") {
 
    # Setting arguments to NULL to prevent note in CMD check
-   Type <- Development_year <- Entry_reserve_class <- Calendar_year <-
+   .data <- Type <- Development_year <- Entry_reserve_class <- Calendar_year <-
       Claim_id <- Dev_year_since_large <- Value <- Cl_payment_cal <- NULL
 
    # prepare label name for ggplot
-   label_var <-  if(label == "Claim_id") {
-      sym("Claim_id")
+   label_var <- if(label == "Claim_id") {
+      "Claim_id"
    } else {
-      sym("Origin_year")
+      "Origin_year"
    }
 
    # define colors
@@ -1777,83 +1786,91 @@ backtesting_1y_single_per_dev_year <- function(sim_result_series_old,
    large_claims_list <- large_claims_list[relevant_rows, , drop = FALSE]
 
    # Create dataframe
-   df_backtesting <- lapply(dev_years, function(dev_year) {
+   type_labels <- c("Expected", "Q1", "Q10", "Q25", "Q75", "Q90", "Q99")
+   q_probs <- c(0.01, 0.1, 0.25, 0.75, 0.9, 0.99)
+   n_groups <- length(dev_years)
+   development_year_values <- character(n_groups * 7L)
+   type_values <- character(n_groups * 7L)
+   value_values <- numeric(n_groups * 7L)
+   group_index <- 0L
+   for (dev_year in dev_years) {
+      group_index <- group_index + 1L
       v_idx <- which(large_claims_list$Dev_year_since_large == (dev_year - 1))
+      rows <- (group_index - 1L) * 7L + seq_len(7L)
 
-      if (NROW(v_idx) == 0) {
-         tibble(
-            Development_year = rep(as.character(dev_year), 7),
-            Type = c("Expected", "Q1", "Q10", "Q25", "Q75", "Q90", "Q99"),
-            Value = rep(0, 7)
-         )
+      if (length(v_idx) == 0) {
+         development_year_values[rows] <- as.character(dev_year)
+         type_values[rows] <- type_labels
+         value_values[rows] <- rep(0, 7)
       } else {
          # summarize per reserve class
          series_sum <- sim_result_series_old[v_idx, 1, , drop = TRUE]
 
          # calculate quantiles
-         q <- quantile(series_sum, probs = c(0.01, 0.1, 0.25, 0.75, 0.9, 0.99))
+         q <- quantile(series_sum, probs = q_probs)
 
-         # combine to tibble
-         tibble(
-            Development_year = as.character(dev_year),
-            Type = c("Expected", "Q1", "Q10", "Q25", "Q75", "Q90", "Q99"),
-            Value = c(
-               mean(series_sum),
-               q[1],
-               q[2] - q[1],
-               q[3] - q[2],
-               q[4] - q[3],
-               q[5] - q[4],
-               q[6] - q[5]
-            )
+         development_year_values[rows] <- as.character(dev_year)
+         type_values[rows] <- type_labels
+         value_values[rows] <- c(
+            mean(series_sum),
+            q[1],
+            q[2] - q[1],
+            q[3] - q[2],
+            q[4] - q[3],
+            q[5] - q[4],
+            q[6] - q[5]
          )
       }
-   }) %>%
-      bind_rows() %>%
-      mutate(
-         Type = factor(Type,
-                       levels = c("Q99",
-                                  "Q90",
-                                  "Q75",
-                                  "Q25",
-                                  "Q10",
-                                  "Q1",
-                                  "Expected")),
-         Development_year = factor(Development_year,
-                                   levels = as.character(dev_years))
-      ) %>%
-      as.data.frame()
+   }
+   df_backtesting <- data.frame(
+      Development_year = development_year_values,
+      Type = factor(type_values,
+                    levels = c("Q99",
+                               "Q90",
+                               "Q75",
+                               "Q25",
+                               "Q10",
+                               "Q1",
+                               "Expected")),
+      Value = value_values
+   )
+   df_backtesting$Development_year <- factor(df_backtesting$Development_year,
+                                             levels = as.character(dev_years))
+   df_backtesting <- as.data.frame(df_backtesting)
 
    # Filter new data to desired actual payments
-   filtered_extended_claims_data <- filter(extended_claims_data_new,
-                                           Entry_reserve_class == reserve_class,
-                                           Calendar_year == last_orig_year,
-                                           Claim_id %in% large_claims_list$Claim_id,
-                                           Dev_year_since_large %in% dev_years)
+   keep_actual <- extended_claims_data_new$Entry_reserve_class == reserve_class &
+      extended_claims_data_new$Calendar_year == last_orig_year &
+      extended_claims_data_new$Claim_id %in% large_claims_list$Claim_id &
+      extended_claims_data_new$Dev_year_since_large %in% dev_years
+   filtered_extended_claims_data <- .subset_plot_rows(extended_claims_data_new,
+                                                      keep_actual)
 
    # plot
    p <-
-      ggplot(df_backtesting,
-             aes(
+      ggplot2::ggplot(df_backtesting,
+             ggplot2::aes(
                 x = as.factor(Development_year),
                 y = Value / 1e6)
       ) +
-      geom_bar(
-         data = filter(df_backtesting,
-                       !(Type %in% c("Expected"))
+      ggplot2::geom_bar(
+         data = .subset_plot_rows(
+            df_backtesting,
+            !(df_backtesting$Type %in% c("Expected"))
          ),
-         aes(
+         ggplot2::aes(
             fill = Type
          ),
          stat = "identity",
          alpha = 1,
          width = 0.8
       ) +
-      geom_segment(
-         data = filter(df_backtesting,
-                       Type %in% c("Expected")
+      ggplot2::geom_segment(
+         data = .subset_plot_rows(
+            df_backtesting,
+            df_backtesting$Type %in% c("Expected")
          ),
-         aes(
+         ggplot2::aes(
             x = as.numeric(Development_year) - 0.25,
             xend = as.numeric(Development_year) + 0.25,
             y = Value / 1e6,
@@ -1862,14 +1879,14 @@ backtesting_1y_single_per_dev_year <- function(sim_result_series_old,
          ),
          linewidth = 1.5
       ) +
-      geom_point(
+      ggplot2::geom_point(
          data = filtered_extended_claims_data,
-         aes(
+         ggplot2::aes(
             x = as.factor(Dev_year_since_large),
             y = Cl_payment_cal / 1e6,
             color = "Actual"
          ),
-         position = position_dodge2(0.2),
+         position = ggplot2::position_dodge2(0.2),
          size = 3,
          shape = 21,
          fill = "darkorange"
@@ -1878,8 +1895,8 @@ backtesting_1y_single_per_dev_year <- function(sim_result_series_old,
    if (requireNamespace("ggrepel", quietly = TRUE)) {
       p <- p + ggrepel::geom_text_repel(
          data = filtered_extended_claims_data,
-         aes(
-            label = !!label_var,
+         ggplot2::aes(
+            label = .data[[label_var]],
             x = as.factor(Dev_year_since_large),
             y = Cl_payment_cal / 1e6
          ),
@@ -1888,7 +1905,7 @@ backtesting_1y_single_per_dev_year <- function(sim_result_series_old,
    }
 
    p <- p +
-      scale_fill_manual(
+      ggplot2::scale_fill_manual(
          values = c(
             "Q1" = "NA",
             "Q10" = col3,
@@ -1906,8 +1923,8 @@ backtesting_1y_single_per_dev_year <- function(sim_result_series_old,
             "Q99" = "25% - 75% Quantil"
          )
       ) +
-      guides(
-         fill = guide_legend(
+      ggplot2::guides(
+         fill = ggplot2::guide_legend(
             override.aes = list(
                fill = c(col1,
                         col2,
@@ -1919,7 +1936,7 @@ backtesting_1y_single_per_dev_year <- function(sim_result_series_old,
             ),
             title = "Quantiles",
             order = 2),
-         color = guide_legend(
+         color = ggplot2::guide_legend(
             title = "",
             order = 1,
             override.aes = list(
@@ -1930,23 +1947,23 @@ backtesting_1y_single_per_dev_year <- function(sim_result_series_old,
             )
          )
       ) +
-      scale_color_manual(values = c("Expected" = "black",
+      ggplot2::scale_color_manual(values = c("Expected" = "black",
                                     "Actual" = "darkorange")
       ) +
-      theme_minimal(
+      ggplot2::theme_minimal(
       ) +
-      labs(
+      ggplot2::labs(
          x = "Development year as large claim",
          y = "Payments in mio.",
          title = "Actual vs. expected for single large claims",
          subtitle = paste(sep = "",
                           "Reserve class ", reserve_class)
       ) +
-      theme(
-         plot.title = element_text(hjust = 0.5),
-         plot.subtitle = element_text(hjust = 0.5),
-         panel.grid.minor.x = element_blank(),
-         panel.grid.major.x = element_blank()
+      ggplot2::theme(
+         plot.title = ggplot2::element_text(hjust = 0.5),
+         plot.subtitle = ggplot2::element_text(hjust = 0.5),
+         panel.grid.minor.x = ggplot2::element_blank(),
+         panel.grid.major.x = ggplot2::element_blank()
       )
    return(p)
 }
@@ -1970,11 +1987,9 @@ backtesting_1y_single_per_dev_year <- function(sim_result_series_old,
 #'
 #' @examples
 #' # this example uses data provided with this package
-#' claims_data_old <- dplyr::filter(claims_data_xmpl,
-#'                                  Calendar_year <= 2020)
+#' claims_data_old <- claims_data_xmpl[claims_data_xmpl$Calendar_year <= 2020, ]
 #'
-#' historic_indices_old <- dplyr::filter(historic_indices_xmpl,
-#'                                       Calendar_year <= 2020)
+#' historic_indices_old <- historic_indices_xmpl[historic_indices_xmpl$Calendar_year <= 2020, ]
 #'
 #' indices_old <- expand_historic_indices(historic_indices_old,
 #'                                        first_orig_year = 1989,
@@ -2032,10 +2047,6 @@ backtesting_1y_single_per_dev_year <- function(sim_result_series_old,
 #'                             reserve_classes = 3,
 #'                             dev_year = 2:16)
 #' @importFrom stats quantile
-#' @importFrom ggplot2 ggplot aes geom_ribbon geom_line geom_point
-#' labs theme_minimal scale_y_continuous scale_x_continuous scale_fill_manual
-#' scale_color_manual scale_shape_manual guides guide_legend
-#' theme element_text element_blank
 backtesting_multiyears <- function(sim_result_series_old,
                                    extended_claims_data_new,
                                    reserve_classes = NULL,
@@ -2087,46 +2098,46 @@ backtesting_multiyears <- function(sim_result_series_old,
                       Expected = expected,
                       Median = q50)
    # Erstellen des ggplot Diagramms
-   ggplot(data,
-          aes(
+   ggplot2::ggplot(data,
+          ggplot2::aes(
              x = Year,
              y = Expected)
    ) +
-      geom_ribbon(
-         aes(
+      ggplot2::geom_ribbon(
+         ggplot2::aes(
             ymin = q1,
             ymax = q99,
             fill = "1% - 99%"
          ),
          alpha = 0.5) +
-      geom_ribbon(
-         aes(
+      ggplot2::geom_ribbon(
+         ggplot2::aes(
             ymin = q10,
             ymax = q90,
             fill = "10% - 90%"
          ),
          alpha = 0.5) +
-      geom_ribbon(
-         aes(
+      ggplot2::geom_ribbon(
+         ggplot2::aes(
             ymin = q25,
             ymax = q75,
             fill = "25% - 75%"
          ),
          alpha = 0.5) +
-      geom_line(
-         aes(
+      ggplot2::geom_line(
+         ggplot2::aes(
             y = q50,
             color = "Median"
          ),
          linewidth = 2) +
-      geom_line(
-         aes(
+      ggplot2::geom_line(
+         ggplot2::aes(
             y = expected,
             color = "Expected"
          ),
          linewidth = 2) +
-      geom_point(
-         aes(
+      ggplot2::geom_point(
+         ggplot2::aes(
             y = actual,
             shape = "Actual"),
          size = 6,
@@ -2134,7 +2145,7 @@ backtesting_multiyears <- function(sim_result_series_old,
          color = "black",
          fill = "darkorange",
          alpha = 1) +
-      labs(
+      ggplot2::labs(
          x = "Year",
          y = "predicted payments in mio.",
          title = paste("Actual vs. Expected for reserve classes",
@@ -2152,9 +2163,9 @@ backtesting_multiyears <- function(sim_result_series_old,
          ),
          subtitle = paste("Reserving year", reserving_year)
       ) +
-      theme_minimal(
+      ggplot2::theme_minimal(
       ) +
-      scale_y_continuous(
+      ggplot2::scale_y_continuous(
          labels = function(x) format(
             x / 1e6,
             big.mark = ".",
@@ -2163,39 +2174,39 @@ backtesting_multiyears <- function(sim_result_series_old,
             trim = TRUE
          )
       ) +
-      scale_x_continuous(
+      ggplot2::scale_x_continuous(
          labels = reserving_year + (1:n_years),
          breaks = reserving_year + (1:n_years)
       ) +
-      scale_fill_manual(
+      ggplot2::scale_fill_manual(
          values = c("25% - 75%" = col1,
                     "10% - 90%" = col2,
                     "1% - 99%" = col3)
       ) +
-      scale_color_manual(
+      ggplot2::scale_color_manual(
          values = c("Median" = col3,
                     "Expected" = "black"),
          labels = c("Expected" = "Mean expected",
                     "Median" = "Median expected")
       ) +
-      scale_shape_manual(
+      ggplot2::scale_shape_manual(
          values = c("Actual" = 21)) +
-      guides(
-         fill = guide_legend(
+      ggplot2::guides(
+         fill = ggplot2::guide_legend(
             title = "Quantile",
             order = 3),
-         color = guide_legend(
+         color = ggplot2::guide_legend(
             title = "",
             override.aes = list(shape = NA),
             order = 2),
-         shape = guide_legend(
+         shape = ggplot2::guide_legend(
             title = "",
             order = 1)) +
-      theme(
-         plot.title = element_text(hjust = 0.5),
-         plot.subtitle = element_text(hjust = 0.5),
-         panel.grid.minor.y = element_blank(),
-         panel.grid.minor.x = element_blank(),
-         panel.grid.major.x = element_blank()
+      ggplot2::theme(
+         plot.title = ggplot2::element_text(hjust = 0.5),
+         plot.subtitle = ggplot2::element_text(hjust = 0.5),
+         panel.grid.minor.y = ggplot2::element_blank(),
+         panel.grid.minor.x = ggplot2::element_blank(),
+         panel.grid.major.x = ggplot2::element_blank()
       )
 }
