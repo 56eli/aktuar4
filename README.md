@@ -2,7 +2,7 @@
 
 **Status: aktiv.** Hier wird entwickelt; Paketquelle, Rechner-Seite und Releases kommen von hier.
 Wie die aktuar-Repositories zusammenhängen: [Projektkarte](doku/PROJEKTKARTE.md). Was als Nächstes kommt:
-[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-19 mit `main` `adea0d5`.
+[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-19 mit `main` `470def5`.
 
 aktuar4 ist [sicr](https://github.com/dskowasch/sicr) 1.1.1 (Commit `c0ad2ad`, stochastische
 Einzelschadenreservierung) auf Basis von [aktuar3](https://github.com/56eli/aktuar3) (schnelles R, bitgleich zu
@@ -20,6 +20,25 @@ zurück. Das Paket heißt `sicrcpp`, damit es neben dem Original installiert sei
 | 10.000 | 28 Min. 30 s | 8 Min. 5 s | 38 s |
 
 Alle drei liefern dieselben Summen auf den Cent. Details: [doku/MESSUNG.md](doku/MESSUNG.md).
+
+## Was der C++-Kern ersetzt
+
+Jede Rechenfunktion in [`src/sim_kern.cpp`](src/sim_kern.cpp) ersetzt eine R-Funktion aus sicr 1.1.1 und heißt wie sie;
+`sicr_sim_known_cpp` ersetzt die Simulationsschleife.
+Zeit für 1.000 Simulationen, voller Beispieldatensatz, Seed 12345, ein Lauf auf br1 am 2026-12-19 (UTC):
+
+| C++-Funktion | ersetzt in sicr 1.1.1 | rechnet | R | C++ | Faktor |
+|---|---|---|---:|---:|---:|
+| `sample_next_year` | [`sample_next_year`](https://github.com/dskowasch/sicr/blob/c0ad2ad/R/sicr.R#L167) | nächstes Jahr der bekannten Großschäden: Pool-Zeile ziehen, Zahlung indexieren, Reserveklasse fortschreiben | 9,87 s | 1,234 s | 8× |
+| `roll_out_active_annuities` | [`roll_out_active_annuities`](https://github.com/dskowasch/sicr/blob/c0ad2ad/R/annuity_functions.R#L277) | Todesjahr je laufender Rente würfeln, Zahlungen je Schaden summieren | 2,38 s | 0,027 s | 88× |
+| `roll_out_annuity` | [`roll_out_annuity`](https://github.com/dskowasch/sicr/blob/c0ad2ad/R/annuity_functions.R#L209), Aufruf [R/sicr.R:479](https://github.com/dskowasch/sicr/blob/c0ad2ad/R/sicr.R#L479) | künftige Renten würfeln und ihre Zahlungen in die Zukunft schreiben | 1,82 s¹ | 0,148 s | 12× |
+| `xl_cashflow` (bekannte Schäden) | [`xl_cashflow`](https://github.com/dskowasch/sicr/blob/c0ad2ad/R/reinsurance.R#L255) | XL-Anteile mit Priorität, Limit und Quote | 16,59 s | 0,289 s | 57× |
+| `sample_ibnr` mit `xl_cashflow` (IBNR) | [`sample_ibnr`](https://github.com/dskowasch/sicr/blob/c0ad2ad/R/sicr.R#L204), XL-Aufruf [R/sicr.R:252](https://github.com/dskowasch/sicr/blob/c0ad2ad/R/sicr.R#L252) | IBNR-Schäden aus historischen Schäden ziehen, indexieren, XL-Anteil | 5,13 s | 0,102 s | 50× |
+| `sicr_sim_known_cpp` | die Simulationsschleife in [`sicr()`](https://github.com/dskowasch/sicr/blob/c0ad2ad/R/sicr.R#L424-L532) | ruft die Funktionen oben je Realisation auf und summiert die Ergebnisse | 53,75 s | 2,86 s | 19× |
+
+R-Zeiten: Gesamtzeit der R-Funktion laut `Rprof` mit `options(sicr.engine = "r")`. C++-Zeiten: Zeitmessung je Schritt
+im Kern. Die letzte Zeile ist der ganze `sicr()`-Aufruf; im C++-Lauf entfallen davon 0,88 s auf das Summieren der
+Realisationen. ¹ Ohne die R-Schleife um `roll_out_annuity`, die `Rprof` keiner Funktion zuordnet.
 
 ## Drei Wege zum Rechnen
 
