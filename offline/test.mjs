@@ -1,9 +1,12 @@
 // node offline/test.mjs <ordner sicrcpp-offline> <ausgabeordner>
-// Startet <ordner>/start.R mit Rscript, öffnet die Seite mit ?auto=1 in Chromium, bricht jede Anfrage ab, die
-// nicht an 127.0.0.1 geht (= offline), wartet auf DONE/ERROR und legt die Ergebnisdateien im Ausgabeordner ab.
+// Startet <ordner>/start.R mit Rscript, öffnet die Seite in Chromium (erst ohne ?auto für die Startfotos, dann mit
+// ?auto=1), bricht jede Anfrage ab, die nicht an 127.0.0.1 geht (= offline), wartet auf DONE/ERROR und legt die
+// Ergebnisdateien im Ausgabeordner ab.
 // Exit 1, wenn die Seite nicht mit DONE endet, der C++-Kern nicht lief, eine Anfrage nach außen ging, der Editor
-// fehlt, der sicr()-Fortschritt nicht bis n/n ankam, die Laufzeit nicht als m:ss.mmm dasteht oder ein Fehler im
-// Skript (mit Strg+Enter gestartet) nicht mit Zeile und auf Deutsch gemeldet wird.
+// fehlt, der sicr()-Fortschritt nicht bis n/n ankam, die Laufzeit nicht als m:ss.mmm dasteht, ein Fehler im
+// Skript (mit Strg+Enter gestartet) nicht mit Zeile und auf Deutsch gemeldet wird, das Formular n nicht anwendet,
+// das erzeugte Skript nicht beispiel.R entspricht, Renten aus nicht NULL setzt oder das eigene Skript die
+// Einstellungen nicht sperrt und wieder freigibt.
 // PW_MODULE: Ordner mit node_modules (Standard: global), PW_PAKET: playwright oder playwright-core,
 // PW_CHANNEL: z. B. chrome (Browser des CI-Rechners).
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
@@ -19,13 +22,45 @@ const url = await new Promise((ok, nein) => {
 let ok = false;
 const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
 try {
-  const p = await b.newPage(); const aussen = [];
+  const kontext = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'light' });
+  const p = await kontext.newPage(); const aussen = [];
   await p.route('**/*', (q) => { const u = new URL(q.request().url()); if (u.hostname === '127.0.0.1') return q.continue(); aussen.push(u.href); return q.abort(); });
   p.on('console', (m) => console.log('konsole:', m.text()));
   p.on('pageerror', (e) => console.log('seitenfehler:', e.message));
   p.on('requestfailed', (q) => console.log('anfrage fehlgeschlagen:', q.url(), q.failure()?.errorText));
+  const bild = (name, opts = {}) => p.screenshot({ path: path.join(ausgabe, name), ...opts });
+  const skriptText = () => p.evaluate(() => {
+    const cm = document.querySelector('.CodeMirror');
+    return cm && cm.CodeMirror ? cm.CodeMirror.getValue() : document.getElementById('skript').value;
+  });
+  const ohneEndLeer = (s) => s.replace(/[ \t]+$/gm, '').replace(/\s+$/, '');
+  fs.mkdirSync(ausgabe, { recursive: true });
+
+  // Erst ohne ?auto: Startbilder vor dem ersten Lauf, Skript aus Einstellungen und Custom-Pfad prüfen.
+  await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await p.waitForFunction(() => !document.getElementById('los').disabled, null, { timeout: 300000 });
+  const beispielText = await p.evaluate(() => fetch('beispiel.R').then((r) => r.text()));
+  const startSkript = await skriptText();
+  const beispielGleich = ohneEndLeer(startSkript) === ohneEndLeer(beispielText);
+  console.log('beispiel.R:', beispielGleich);
+  await p.selectOption('#thema', 'hell'); await bild('start-hell.png');
+  await p.selectOption('#thema', 'dunkel'); await bild('start-dunkel.png');
+  await p.selectOption('#thema', 'hell');
+  await p.uncheck('#renten');
+  const rentenAus = (await skriptText()).includes('active_annuities = NULL');
+  console.log('renten aus:', rentenAus);
+  await p.check('#renten');
+  await p.locator('.CodeMirror').click();
+  await p.keyboard.type('#x');
+  await p.waitForFunction(() => !document.getElementById('custom-hinweis').hidden, null, { timeout: 5000 });
+  const customAktiv = await p.evaluate(() => !document.getElementById('custom-hinweis').hidden && document.getElementById('n').disabled);
+  await p.click('#neu-erzeugen');
+  const wiederFrei = await p.evaluate(() => document.getElementById('custom-hinweis').hidden && !document.getElementById('n').disabled);
+  console.log('custom-hinweis:', customAktiv, '| neu erzeugt frei:', wiederFrei);
+
+  // Jetzt der eigentliche Testlauf mit ?auto=1.
   const t0 = Date.now();
-  await p.goto(url + '?auto=1');
+  await p.goto(url + '?auto=1', { waitUntil: 'domcontentloaded', timeout: 120000 });
   try {
     await p.waitForFunction(() => /\n(DONE|ERROR)\n$/.test(document.getElementById('out').textContent), null, { timeout: 900000 });
   } catch (e) {
@@ -33,7 +68,7 @@ try {
     throw e;
   }
   const text = await p.textContent('#out');
-  fs.mkdirSync(ausgabe, { recursive: true }); fs.writeFileSync(path.join(ausgabe, 'ausgabe.txt'), text);
+  fs.writeFileSync(path.join(ausgabe, 'ausgabe.txt'), text);
   // Bei Erfolg reicht das Ende; bei einem Fehler die ganze Ausgabe, damit der auslösende Befehl sichtbar ist.
   console.log(/\nDONE\n$/.test(text) ? text.split('\n').slice(-25).join('\n') : text);
   console.log('status:', await p.textContent('#status'), `(${((Date.now() - t0) / 1000).toFixed(1)} s ab Seitenaufruf)`);
@@ -51,14 +86,41 @@ try {
   const balken = await p.evaluate(() => document.querySelector('#laufbalken > div').style.width === '100%'
     && /100 von 100 Realisierungen/.test(document.getElementById('laufinfo').textContent));
   const pille = /^Fertig in \d+:\d\d\.\d{3} · /.test(await p.textContent('#status'));
-  console.log('balken:', balken, '| statuspille:', pille);
-  // Bildschirmfotos nach dem Lauf, hell und dunkel, zum Ansehen im Artefakt.
-  await p.setViewportSize({ width: 1440, height: 1000 });
-  await p.screenshot({ path: path.join(ausgabe, 'seite-hell.png'), fullPage: true });
-  await p.emulateMedia({ colorScheme: 'dark' });
-  await p.screenshot({ path: path.join(ausgabe, 'seite-dunkel.png'), fullPage: true });
-  await p.emulateMedia({ colorScheme: 'light' });
+  const ergebnisSichtbar = await p.locator('#ansicht-ergebnis').isVisible();
+  console.log('balken:', balken, '| statuspille:', pille, '| ergebnis-tab:', ergebnisSichtbar);
+
+  // Bildschirmfotos nach dem Lauf: Ergebnis hell/dunkel, Dateien, Handy (390×844, ganze Seite).
+  await p.selectOption('#thema', 'hell'); await bild('ergebnis-hell.png');
+  await p.selectOption('#thema', 'dunkel'); await bild('ergebnis-dunkel.png');
+  await p.selectOption('#thema', 'hell');
+  await p.locator('.tab[data-ziel="ansicht-dateien"]').click();
+  await bild('dateien-hell.png');
+  await p.locator('.tab[data-ziel="ansicht-ergebnis"]').click();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await bild('handy.png', { fullPage: true });
+  await p.setViewportSize({ width: 1440, height: 900 });
+
+  // Formularpfad: n = 37 eintippen, Berechnen klicken, Ergebnis (Brutto > 0) prüfen.
+  await p.fill('#n', '37');
+  await p.click('#los');
+  await p.waitForFunction(() => {
+    const f = window.__fortschritt;
+    return f && f.letzte === '37/37' && document.getElementById('status').className === 'ok'
+      && /^Fertig in /.test(document.getElementById('status').textContent)
+      && !document.getElementById('los').disabled;
+  }, null, { timeout: 300000 });
+  const formF = await p.evaluate(() => window.__fortschritt);
+  const brutto = await p.evaluate(() => {
+    const tr = [...document.querySelectorAll('#kennzahlen-body tr')].find((x) => x.dataset.kennzahl === 'brutto');
+    const text = tr ? tr.querySelector('td').textContent.trim() : '';
+    const zahl = Number(text.replace(/\./g, '').replace(',', '.'));
+    return { text, zahl };
+  });
+  const formOk = formF.letzte === '37/37' && Number.isFinite(brutto.zahl) && brutto.zahl > 0;
+  console.log('formular:', formOk, '| fortschritt:', formF.letzte, '| brutto:', brutto.text);
+
   // Fehlerpfad, gestartet mit Strg+Enter: Fehler mit Zeile auf Deutsch, Zeile im Editor markiert.
+  await p.selectOption('#thema', 'hell');
   await p.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.setValue('x <- 1\nprint(gibtsnicht)\n'));
   await p.keyboard.press('Control+Enter');
   await p.waitForFunction(() => document.getElementById('status').className === 'fehler', null, { timeout: 120000 });
@@ -66,6 +128,7 @@ try {
     && (await p.textContent('#out')).includes('(R meldet: ')
     && await p.evaluate(() => !!document.querySelector('.zeile-fehler'));
   console.log('fehlerpfad:', fehler, '|', (await p.textContent('#status')));
+  await bild('fehler-hell.png');
   // Syntaxfehler am Skriptende: R meldet Zeile 3, gezeigt und markiert wird die letzte Zeile (1).
   await p.evaluate(() => { document.getElementById('status').className = '';
     document.querySelector('.CodeMirror').CodeMirror.setValue('x <- c(1,\n'); });
@@ -78,6 +141,7 @@ try {
   ok = fehler && syntax && balken && pille && /\nDONE\n$/.test(text) && cpp > 0 && aussen.length === 0 && 'sim_result.rds' in dateien
     && editor && !!zeit && f.meldungen > 0 && /^(\d+)\/\1$/.test(f.letzte || '')
     // live: die erste Meldung kam mindestens 0,5 s vor Laufende an (gemessen 1,4–1,7 s), nicht gesammelt am Ende.
-    && f.erste_ms != null && f.ende_ms - f.erste_ms > 500;
+    && f.erste_ms != null && f.ende_ms - f.erste_ms > 500
+    && beispielGleich && rentenAus && customAktiv && wiederFrei && formOk && ergebnisSichtbar;
 } finally { await b.close(); r.kill(); }
 process.exit(ok ? 0 : 1);
