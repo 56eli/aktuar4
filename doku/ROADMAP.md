@@ -2,12 +2,27 @@
 
 # Roadmap
 
-Stand 2026-12-19 (UTC). Schwerpunkt: Geschwindigkeit von sicr und der C++-Kern auf dem Arbeitsrechner des
-sicr-Owners. Übersicht der Repositories: [Projektkarte](PROJEKTKARTE.md).
+Stand 2026-12-19 (UTC). **aktuar4 ruht**, weil [aktuar3](https://github.com/56eli/aktuar3) Vorrang hat. Paketquelle,
+Rechner, Offline-Zip und das [neueste Release](https://github.com/56eli/aktuar4/releases/latest) entsprechen `main`.
+Übersicht der Repositories: [Projektkarte](PROJEKTKARTE.md).
+
+## Wiederaufnahme
+
+1. **R-Engine aus aktuar3 nachziehen.** aktuar4 enthält aktuar3 im Stand des Imports; die Arbeit aus
+   [aktuar3#18](https://github.com/56eli/aktuar3/issues/18) (z. B. Punkte 8 und 15, `cores` in `sicr_series()`) fehlt.
+   Seit [aktuar3#26](https://github.com/56eli/aktuar3/issues/26) darf aktuar3 den Zufallsstrom einmalig ändern, wenn
+   die Ergebnisse bei großer Simulationszahl nachweislich konvergieren; der C++-Kern zieht in derselben Reihenfolge
+   wie die R-Engine und muss dann mitziehen.
+2. Danach neu messen (`benchmarks/start/vergleich.mjs`, auf dem Ryzen des Owners statt auf br1) und
+   [MESSUNG.md](MESSUNG.md) nachführen.
+3. Release: Version in `DESCRIPTION` erhöhen (vierte Stelle; die ersten drei bleiben die sicr-Version), Tag
+   `v<Version>` auf `main` setzen; der Workflow baut das Release.
+
+## Vorhaben
 
 | # | Vorhaben | Stand | Wo |
 |---|---|---|---|
-| 1 | **C++-Kern auf dem Arbeitsrechner des sicr-Owners.** Das Windows-Binärpaket enthält eine DLL, die die Anwendungssteuerung blockiert; es wartet auf die Freigabe durch die IT. Bis dahin: Rechner und Offline-Zip (dieselbe Seite, C++-Kern als WebAssembly). | wartet auf IT | [Release v1.1.1](https://github.com/56eli/aktuar4/releases/tag/v1.1.1), [Rechner](https://56eli.github.io/aktuar4/rechner/), [Offline-Zip](https://56eli.github.io/aktuar4/offline/sicrcpp-offline.zip) |
+| 1 | **C++-Kern auf dem Arbeitsrechner des sicr-Owners.** Das Windows-Binärpaket enthält eine DLL, die die Anwendungssteuerung blockiert; es wartet auf die Freigabe durch die IT. Bis dahin: Rechner und Offline-Zip (dieselbe Seite, C++-Kern als WebAssembly). | wartet auf IT | [neuestes Release](https://github.com/56eli/aktuar4/releases/latest), [Rechner](https://56eli.github.io/aktuar4/rechner/), [Offline-Zip](https://56eli.github.io/aktuar4/offline/sicrcpp-offline.zip) |
 | 2 | aktuar5 und aktuar6 in aktuar4 aufnehmen | nachdem der sicr-Owner sie angesehen hat | [Projektkarte](PROJEKTKARTE.md) |
 | 3 | Offline-Beispiel mit oder ohne Fortschrittsbalken (`progress = TRUE` kostet im CI 6,6 s statt 3,6 s) | Entscheidung offen | [#7](https://github.com/56eli/aktuar4/issues/7) |
 

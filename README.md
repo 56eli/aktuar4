@@ -1,8 +1,9 @@
 # aktuar4: sicr mit C++-Simulationskern
 
-**Status: aktiv.** Hier wird entwickelt; Paketquelle, Rechner-Seite und Releases kommen von hier.
+**Status: ruht seit 2026-12-19,** weil [aktuar3](https://github.com/56eli/aktuar3) Vorrang hat. Paketquelle, Rechner-Seite
+und Releases kommen weiter von hier und sind aktuell; wo es weitergeht, steht in der Roadmap unter „Wiederaufnahme“.
 Wie die aktuar-Repositories zusammenhängen: [Projektkarte](doku/PROJEKTKARTE.md). Was als Nächstes kommt:
-[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-19 mit `main` `470def5`.
+[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-19 mit `main` `e57d624`.
 
 aktuar4 ist [sicr](https://github.com/dskowasch/sicr) 1.1.1 (Commit `c0ad2ad`, stochastische
 Einzelschadenreservierung) auf Basis von [aktuar3](https://github.com/56eli/aktuar3) (schnelles R, bitgleich zu
@@ -52,7 +53,7 @@ Realisationen. ¹ Ohne die R-Schleife um `roll_out_annuity`, die `Rprof` keiner 
 
 | Weg | Wo | Gut zu wissen |
 |---|---|---|
-| R-Paket installieren | [Paketquelle](https://56eli.github.io/aktuar4/), [Release v1.1.1](https://github.com/56eli/aktuar4/releases/tag/v1.1.1) | Schnellster Weg. Windows (R 4.5/4.6) bekommt ein fertiges Binärpaket ohne Rtools. Es enthält eine DLL; auf verwalteten Rechnern muss die IT sie freigeben. |
+| R-Paket installieren | [Paketquelle](https://56eli.github.io/aktuar4/), [neuestes Release](https://github.com/56eli/aktuar4/releases/latest) | Schnellster Weg. Windows (R 4.5/4.6) bekommt ein fertiges Binärpaket ohne Rtools. Es enthält eine DLL; auf verwalteten Rechnern muss die IT sie freigeben. |
 | Im Browser | [Rechner](https://56eli.github.io/aktuar4/rechner/) | Nichts zu installieren. Dieselbe Seite wie im Offline-Zip, nur aus dem Netz geladen: R-Skript, eigene Dateien, Excel-Ausgabe; die Daten bleiben im Browser. |
 | Offline | [sicrcpp-offline.zip](https://56eli.github.io/aktuar4/offline/sicrcpp-offline.zip) | Eigene Daten, ohne Installation, ohne DLL und ohne Internet; startet aus R oder RStudio im Browser. Anleitung: `LIESMICH.txt` im Zip. |
 
