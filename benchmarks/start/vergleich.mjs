@@ -1,5 +1,5 @@
 // Startzeit-Vergleich zweier Offline-Ordner (sicrcpp-offline), abwechselnd, auf einem ruhigen Rechner.
-//   npm install playwright-core            (einmal, im Ordner dieses Skripts)
+//   npm install playwright-core            (einmal, im Ordner dieses Skripts oder im aktuellen Ordner)
 //   node vergleich.mjs <ordnerA> <ordnerB> [kalt=5] [warm=3]
 // Braucht R (Rscript im PATH, sonst RSCRIPT=<pfad> setzen) und Chrome oder Edge (PW_CHANNEL=chrome|msedge;
 // chromium = von Playwright installierter Browser).
@@ -10,7 +10,10 @@
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { createRequire } from 'node:module';
-const { chromium } = createRequire(path.join(process.cwd(), 'x.js'))('playwright-core');
+// playwright-core neben diesem Skript oder im aktuellen Ordner.
+const pw = () => { try { return createRequire(import.meta.url)('playwright-core'); }
+  catch { return createRequire(path.join(process.cwd(), 'x.js'))('playwright-core'); } };
+const { chromium } = pw();
 
 const [a, b, kaltArg, warmArg] = process.argv.slice(2);
 if (!a || !b) { console.error('node vergleich.mjs <ordnerA> <ordnerB> [kalt=5] [warm=3]'); process.exit(2); }
