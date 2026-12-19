@@ -30,6 +30,9 @@
 #' Only necessary if reinsurance shall be considered.
 #' @param seed Default: 12345. Setting a seed makes the simulation reproducible.
 #' @param progress Default: TRUE. Set to FALSE if no progress bar shall be shown during simulation.
+#' If `options(sicr.progress_hook = function(done, n) ...)` is set, the hook is also called at each progress
+#' update, for front ends that cannot show the console bar (e.g. a browser page, which receives output only
+#' line by line).
 #' @param summary Default: TRUE. Set to FALSE if no summary shall be shown after the simulation.
 #' @param detailed_export Default: FALSE. Set to TRUE if the output shall contain more detailed technical information
 #' about the simulation.
@@ -1208,6 +1211,7 @@ sicr <- function(n,
 
    # ----- progress bar and time stop -----
    if (progress) {start_time <- Sys.time()}
+   progress_hook <- if (progress && is.function(getOption("sicr.progress_hook"))) getOption("sicr.progress_hook")
 
 
    ##### ---------- SAMPLING ---------- #####
@@ -1321,6 +1325,7 @@ sicr <- function(n,
                 nice_format(duration / max(done - 1, 1) * (n - done + 1)), "          "
                 , sep = "")
             flush.console()
+            if (!is.null(progress_hook)) progress_hook(done, n)
          }
       } else {
          NULL
@@ -1372,6 +1377,7 @@ sicr <- function(n,
              nice_format(duration / max(realisation - 1, 1) * (n - realisation + 1)), "          "
              , sep = "")
          flush.console()
+         if (!is.null(progress_hook)) progress_hook(realisation, n)
       }
 
 

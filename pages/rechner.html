@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sicrcpp – Simulation im Browser</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 50rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #222; }
+  h1, h2 { line-height: 1.2; }
+  fieldset { border: 1px solid #ccc; border-radius: 4px; padding: .75rem 1rem; margin: 1rem 0; }
+  legend { font-weight: 600; padding: 0 .25rem; }
+  label { display: inline-block; margin: .3rem 1rem .3rem 0; }
+  input[type="number"] { width: 9rem; padding: .2rem .3rem; font: inherit; }
+  label.check { display: block; margin: .25rem 0; }
+  button { font: inherit; padding: .4rem 1rem; cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .55; }
+  code, pre { font-family: ui-monospace, monospace; }
+  code { background: #f3f3f3; padding: .1rem .25rem; word-break: break-word; }
+  #status { font-weight: 600; }
+  #counter { font-variant-numeric: tabular-nums; font-size: 1.1rem; }
+  .fehler { background: #fde8e8; border: 1px solid #b00020; color: #8b0000; padding: .6rem .8rem; border-radius: 4px; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; max-width: 40rem; margin: .5rem 0 1rem; }
+  th, td { border-bottom: 1px solid #ddd; padding: .3rem .5rem; text-align: left; }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  th[scope="row"] { font-weight: normal; }
+  .hinweis { color: #555; font-size: .95rem; }
+</style>
+</head>
+<body>
+<h1>sicrcpp – Simulation im Browser</h1>
+<p>Stochastische Individualschadenreservierung mit C++-Kern, direkt im Browser über webR – ohne lokale R-Installation.</p>
+
+<p id="status">webR lädt …</p>
+<div id="fehler" class="fehler" hidden></div>
+
+<fieldset>
+  <legend>Parameter</legend>
+  <label>Realisationen (n) <input id="n" type="number" min="1" max="10000" value="100" step="1"></label>
+  <label>Seed <input id="seed" type="number" value="12345" step="1"></label>
+  <label>Großschadengrenze <input id="threshold" type="number" value="400000" min="0" step="1"></label>
+  <label class="check"><input id="reinsurance" type="checkbox" checked> Rückversicherung</label>
+  <label class="check"><input id="renten" type="checkbox" checked> Renten</label>
+</fieldset>
+
+<p>Daten: Standardmäßig <code>claims_data_xmpl</code> aus dem Paket. Optional kann eine CSV-Datei hochgeladen werden,
+  die <code>claims_data_xmpl</code> ersetzt. Erwartete Spalten:<br><code id="spalten">wird geladen …</code></p>
+<p><input id="csv" type="file" accept=".csv,text/csv" disabled></p>
+<p><button id="rechnen" type="button" disabled>Rechnen</button></p>
+<p id="counter">0 von 0</p>
+
+<h2>Ergebnis</h2>
+<table id="ergebnis">
+  <thead><tr><th>Kennzahl</th><th>Wert</th></tr></thead>
+  <tbody></tbody>
+</table>
+
+<h2>Schrittzeiten</h2>
+<table id="zeiten">
+  <thead><tr><th>Schritt</th><th>Sekunden</th></tr></thead>
+  <tbody></tbody>
+</table>
+<p id="walltime"></p>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const fehler = $('fehler');
+const rechner = window.__rechner = {
+  maxCounterSeen: 0,
+  n: 0,
+  lastCounterBeforeDone: 0,
+  exampleCsv: async () => {
+    if (!webR) throw new Error('webR ist noch nicht bereit');
+    return await webR.evalRString('.rechner_beispiel_csv()', { captureStreams: false });
+  }
+};
+
+let webR = null;
+let busy = false;
+let uploadValid = false;
+let uploadInvalid = false;
+let uploadToken = 0;
+let lastUploadError = '';
+let runStdout = '';
+
+const zeigeStatus = (text) => { $('status').textContent = text; };
+const zeigeFehler = (text) => { fehler.textContent = text; fehler.hidden = false; };
+const loescheFehler = () => { fehler.textContent = ''; fehler.hidden = true; };
+const rMeldung = (e) => String(e && e.message ? e.message : e).replace(/^Error in [^:]+:\s*/, '');
+const fmtDe = (x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x);
+const fmt3 = (x) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(x);
+
+const rHelper = String.raw`
+options(sicr.engine = "cpp")
+# webR reicht Ausgabe erst bei Zeilenende weiter; der Konsolenbalken nutzt nur \r. Der Hook schreibt je Update eine Zeile.
+options(sicr.progress_hook = function(done, n) cat("\n@@fortschritt", done, n, "\n"))
+
+.rechner_check_csv <- function(path) {
+  expected <- names(claims_data_xmpl)
+  hdr <- NULL
+  err <- ""
+  tryCatch({
+    hdr <- names(read.csv(path, check.names = FALSE, nrows = 1))
+  }, error = function(e) err <<- conditionMessage(e))
+  if (is.null(hdr)) {
+    return(paste("ERR", gsub("[\t\r\n]", " ", err), "", sep = "\t"))
+  }
+  missing <- setdiff(expected, hdr)
+  extra <- setdiff(hdr, expected)
+  if (length(missing) == 0 && length(extra) == 0) return(paste("OK", "", "", sep = "\t"))
+  paste("BAD", paste(missing, collapse = ", "), paste(extra, collapse = ", "), sep = "\t")
+}
+
+.rechner_beispiel_csv <- function() {
+  tf <- tempfile(fileext = ".csv")
+  on.exit(unlink(tf))
+  write.csv(claims_data_xmpl, tf, row.names = FALSE)
+  paste(readLines(tf, warn = FALSE), collapse = "\n")
+}
+
+.rechner_run <- function(n, seed, threshold, use_csv, mit_reinsurance, mit_renten) {
+  rc <- c(1, 200001, 400001, 700001, 1400001)
+  claims_data <- if (use_csv) read.csv("/upload.csv", check.names = FALSE) else claims_data_xmpl
+  reinsurance <- if (mit_reinsurance) reinsurance_xmpl else NULL
+  active_annuities <- if (mit_renten) active_annuities_xmpl else NULL
+  age_shift <- if (mit_renten) age_shift_xmpl else NULL
+  mortality <- if (mit_renten) mortality_xmpl else NULL
+
+  ecd <- prepare_data(claims_data = claims_data, indices = indices_xmpl, threshold = threshold,
+    first_orig_year = 1989, last_orig_year = 2023, expected_year_of_growing_large = 3,
+    reserve_classes = rc, pool_of_annuities = pool_of_annuities_xmpl)
+  pools <- generate_pools(extended_claims_data = ecd, reserve_classes = rc,
+    years_for_pools = 2014:2023, start_of_tail = 17, end_of_tail = 50,
+    lower_outlier_limit = -Inf, upper_outlier_limit = Inf,
+    pool_of_annuities = pool_of_annuities_xmpl)
+  lcl <- generate_claims_list(ecd, 1989, 2023)
+  hist <- generate_history_per_claim(ecd, "Cl_payment_cal", 1989, 2023)
+
+  t0 <- proc.time()[["elapsed"]]
+  res <- sicr(n = n, large_claims_list = lcl, first_orig_year = 1989, last_orig_year = 2023,
+    pools = pools, indices = indices_xmpl, history = hist, exposure = exposure_xmpl,
+    years_for_ibnr_pools = 2014:2023, active_annuities = active_annuities,
+    age_shift = age_shift, mortality = mortality, reinsurance = reinsurance,
+    seed = seed, progress = TRUE, summary = FALSE)
+  wall <- proc.time()[["elapsed"]] - t0
+
+  layer <- c("Gross_sum", "Reinsurance_sum", "Claim_payments",
+             "Active_annuities_payments", "Future_annuities_payments",
+             "Reinsurance_xl", "Reinsurance_quota_share")
+  totals <- vapply(layer, function(k) sum(res[, , k]), numeric(1))
+  known_rows <- nrow(lcl)
+  known <- sum(res[seq_len(known_rows), , "Gross_sum"])
+  ibnr <- if (dim(res)[1] > known_rows) sum(res[(known_rows + 1):dim(res)[1], , "Gross_sum"]) else 0
+  st <- sicrcpp:::.sicr_engine_stats$step_seconds
+  steps_json <- if (is.null(st)) "null" else paste0("[", paste(sprintf(
+    '{"name":"%s","seconds":%.17g}', names(st), as.numeric(st)), collapse = ","), "]")
+  num <- function(x) sprintf("%.17g", x)
+  paste0('{"totals":[', paste(vapply(totals, num, ""), collapse = ","), '],',
+    '"known":', num(known), ',"ibnr":', num(ibnr), ',"wall":', num(wall), ',',
+    '"knownRows":', known_rows, ',"rows":', dim(res)[1], ',',
+    '"steps":', steps_json, '}')
+}
+`;
+
+function verarbeiteAusgabe(text) {
+  if (!busy) return;
+  runStdout += text;
+  const re = /@@fortschritt (\d+) (\d+)/g;
+  let m;
+  while ((m = re.exec(runStdout)) !== null) {
+    const done = Number(m[1]);
+    const total = Number(m[2]);
+    if (total === rechner.n) aktualisiereZaehler(done, total);
+  }
+}
+
+function aktualisiereZaehler(done, total) {
+  if (done > rechner.maxCounterSeen) rechner.maxCounterSeen = done;
+  if (done < total) rechner.lastCounterBeforeDone = done;
+  $('counter').textContent = `${done} von ${total}`;
+}
+
+function starteAusgabeLeser() {
+  (async () => {
+    for (;;) {
+      const msg = await webR.read();
+      if (!msg || msg.type === 'closed') return;
+      if (msg.type === 'stdout') verarbeiteAusgabe(String(msg.data));
+      else if (msg.type === 'stderr') console.warn('R:', msg.data);
+    }
+  })().catch((e) => console.warn('Ausgabe-Leser beendet:', e));
+}
+
+async function initialisiere() {
+  try {
+    zeigeStatus('webR lädt …');
+    const { WebR } = await import('https://webr.r-wasm.org/v0.6.1/webr.mjs');
+    webR = new WebR({ baseUrl: 'https://webr.r-wasm.org/v0.6.1/' });
+    await webR.init();
+
+    zeigeStatus('Paket wird installiert …');
+    const t0 = performance.now();
+    const repo = new URL('.', location.href).href.replace(/\/$/, '');
+    await webR.installPackages(['sicrcpp'], {
+      repos: [repo, 'https://repo.r-wasm.org'],
+      quiet: true
+    });
+    await webR.evalRVoid('suppressPackageStartupMessages(library(sicrcpp))', { captureStreams: false });
+    await webR.evalRVoid(rHelper, { captureStreams: false });
+    const spalten = await webR.evalRString(
+      'paste(names(claims_data_xmpl), collapse = ", ")', { captureStreams: false });
+    $('spalten').textContent = spalten;
+    const sekunden = (performance.now() - t0) / 1000;
+    zeigeStatus(`Installation ${sekunden.toFixed(1).replace('.', ',')} s – Bereit`);
+    starteAusgabeLeser();
+    $('rechnen').disabled = false;
+    $('csv').disabled = false;
+    $('csv').dataset.state = 'default';
+  } catch (e) {
+    zeigeStatus('Initialisierung fehlgeschlagen');
+    zeigeFehler('Initialisierung fehlgeschlagen: ' + (e && e.message ? e.message : e));
+  }
+}
+
+$('csv').addEventListener('change', async () => {
+  const datei = $('csv').files[0];
+  const token = ++uploadToken;
+  if (!datei) {
+    uploadValid = false;
+    uploadInvalid = false;
+    lastUploadError = '';
+    $('csv').dataset.state = 'default';
+    loescheFehler();
+    return;
+  }
+  try {
+    loescheFehler();
+    $('csv').dataset.state = 'pending';
+    const bytes = new Uint8Array(await datei.arrayBuffer());
+    await webR.FS.writeFile('/upload.csv', bytes);
+    if (token !== uploadToken) return;
+    const roh = await webR.evalRString('.rechner_check_csv("/upload.csv")', { captureStreams: false });
+    if (token !== uploadToken) return;
+    const [code, a, b] = roh.split('\t');
+    if (code === 'OK') {
+      uploadValid = true;
+      uploadInvalid = false;
+      lastUploadError = '';
+      $('csv').dataset.state = 'ok';
+    } else if (code === 'BAD') {
+      const teile = [];
+      if (a) teile.push('Fehlende Spalten: ' + a);
+      if (b) teile.push('Zusätzliche Spalten: ' + b);
+      lastUploadError = 'CSV passt nicht zu claims_data_xmpl. ' + teile.join('; ') + '.';
+      uploadValid = false;
+      uploadInvalid = true;
+      $('csv').dataset.state = 'error';
+      zeigeFehler(lastUploadError);
+    } else {
+      lastUploadError = 'CSV konnte nicht gelesen werden: ' + a;
+      uploadValid = false;
+      uploadInvalid = true;
+      $('csv').dataset.state = 'error';
+      zeigeFehler(lastUploadError);
+    }
+  } catch (e) {
+    if (token !== uploadToken) return;
+    lastUploadError = 'CSV konnte nicht gelesen werden: ' + rMeldung(e);
+    uploadValid = false;
+    uploadInvalid = true;
+    $('csv').dataset.state = 'error';
+    zeigeFehler(lastUploadError);
+  }
+});
+
+function zahlAusFeld(id, min, max) {
+  const roh = $(id).value.trim();
+  const wert = Number(roh);
+  if (roh === '' || !Number.isFinite(wert) || !Number.isInteger(wert)) {
+    throw new Error(`Bitte für ${id} eine ganze Zahl eingeben.`);
+  }
+  if (min !== undefined && wert < min) throw new Error(`Wert für ${id} muss mindestens ${min} sein.`);
+  if (max !== undefined && wert > max) throw new Error(`Wert für ${id} darf höchstens ${max} sein.`);
+  return wert;
+}
+
+function zeigeErgebnis(daten) {
+  const labels = [
+    'Brutto gesamt',
+    'Rückversicherung gesamt',
+    'Schadenzahlungen',
+    'Laufende Renten',
+    'Künftige Renten',
+    'XL',
+    'Quote'
+  ];
+  const tbody = $('ergebnis').querySelector('tbody');
+  tbody.innerHTML = '';
+  const zeile = (label, wert) => {
+    const tr = document.createElement('tr');
+    const th = document.createElement('th');
+    th.scope = 'row';
+    th.textContent = label;
+    const td = document.createElement('td');
+    td.textContent = fmtDe(wert);
+    tr.append(th, td);
+    tbody.append(tr);
+  };
+  labels.forEach((label, i) => zeile(label, daten.totals[i]));
+  if (Number.isFinite(daten.knownRows) && Number.isFinite(daten.rows) && daten.rows >= daten.knownRows) {
+    zeile('Bekannte Schäden', daten.known);
+    zeile('IBNR', daten.ibnr);
+  }
+
+  const schrittLabels = {
+    known: 'Bekannte Schäden',
+    active_annuities: 'Laufende Renten',
+    future_annuities: 'Künftige Renten',
+    aggregation: 'Aggregation',
+    xl: 'XL',
+    ibnr: 'IBNR'
+  };
+  const zbody = $('zeiten').querySelector('tbody');
+  zbody.innerHTML = '';
+  if (Array.isArray(daten.steps)) {
+    for (const schritt of daten.steps) {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = schrittLabels[schritt.name] || schritt.name;
+      const td = document.createElement('td');
+      td.textContent = fmt3(schritt.seconds);
+      tr.append(th, td);
+      zbody.append(tr);
+    }
+  } else {
+    const tr = document.createElement('tr');
+    const th = document.createElement('th');
+    th.scope = 'row';
+    th.textContent = 'R-Engine';
+    const td = document.createElement('td');
+    td.textContent = 'keine Schrittzeiten';
+    tr.append(th, td);
+    zbody.append(tr);
+  }
+  $('walltime').textContent = 'Gesamtzeit sicr(): ' + fmt3(daten.wall) + ' s';
+}
+
+async function rechne() {
+  if (busy || !webR) return;
+  if (uploadInvalid) {
+    zeigeFehler(lastUploadError);
+    return;
+  }
+  let n, seed, threshold;
+  try {
+    n = zahlAusFeld('n', 1, 10000);
+    seed = zahlAusFeld('seed');
+    threshold = zahlAusFeld('threshold', 0);
+  } catch (e) {
+    zeigeFehler(e.message);
+    return;
+  }
+  loescheFehler();
+  busy = true;
+  $('rechnen').disabled = true;
+  $('csv').disabled = true;
+  rechner.maxCounterSeen = 0;
+  rechner.n = n;
+  rechner.lastCounterBeforeDone = 0;
+  runStdout = '';
+  $('counter').textContent = `0 von ${n}`;
+  try {
+    const useCsv = uploadValid ? 'TRUE' : 'FALSE';
+    const rCode = `.rechner_run(${n}, ${seed}, ${threshold}, ${useCsv}, ` +
+      `${$('reinsurance').checked ? 'TRUE' : 'FALSE'}, ${$('renten').checked ? 'TRUE' : 'FALSE'})`;
+    const json = await webR.evalRString(rCode, { captureStreams: false, captureConditions: true });
+    if (!busy) return;
+    const daten = JSON.parse(json);
+    zeigeErgebnis(daten);
+    $('counter').textContent = `${n} von ${n}`;
+  } catch (e) {
+    zeigeFehler('R-Fehler: ' + rMeldung(e));
+  } finally {
+    busy = false;
+    $('rechnen').disabled = false;
+    $('csv').disabled = false;
+  }
+}
+
+$('rechnen').addEventListener('click', rechne);
+initialisiere();
+</script>
+</body>
+</html>

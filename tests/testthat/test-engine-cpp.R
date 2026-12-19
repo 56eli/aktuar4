@@ -498,6 +498,24 @@ test_that("cpp progress callback does not change results or RNG state", {
    expect_true(any(grepl("20 of 20", output, fixed = TRUE)))
 })
 
+test_that("progress hook gets each update in both engines and leaves results unchanged", {
+   for (engine in c("cpp", "r")) {
+      seen <- list()
+      old <- options(sicr.engine = engine,
+                     sicr.progress_hook = function(done, n) seen[[length(seen) + 1]] <<- c(done, n))
+      quiet <- do.call(sicr, c(full_args, list(n = 4, seed = 12345, progress = FALSE, summary = FALSE)))
+      expect_length(seen, 0)
+      capture.output(hooked <- do.call(sicr, c(full_args,
+         list(n = 4, seed = 12345, progress = TRUE, summary = FALSE))))
+      options(old)
+      done <- vapply(seen, `[`, numeric(1), 1)
+      expect_identical(hooked, quiet, info = engine)
+      # n = 4: beide Engines melden jede Realisierung (C++-Takt max(1, n %/% 100) = 1).
+      expect_equal(done, 1:4, info = engine)
+      expect_equal(vapply(seen, `[`, numeric(1), 2), rep(4, 4), info = engine)
+   }
+})
+
 test_that("cpp step timings have expected names and values", {
    run_engine("cpp", full_args, n = 5, seed = 12345)
    step_seconds <- sicrcpp:::.sicr_engine_stats$step_seconds
