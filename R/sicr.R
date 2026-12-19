@@ -450,27 +450,28 @@ sicr <- function(n,
 .sicr_engine_stats$r <- 0L
 .sicr_engine_stats$step_seconds <- NULL
 
+.sicr_scalar_int <- function(x) {
+   is.numeric(x) && length(x) == 1L && !is.na(x) &&
+      is.finite(x) && x == floor(x)
+}
+
 # Validate and flatten IBNR inputs for the C++ kernel; NULL means fall back
 # to the unchanged R engine.
 .sicr_ibnr_cpp_data <- function(prepared) {
-   scalar_int <- function(x) {
-      is.numeric(x) && length(x) == 1L && !is.na(x) &&
-         is.finite(x) && x == floor(x)
-   }
    claims_count <- prepared$claims_count
    ibnr_count <- prepared$ibnr_count
-   if (!scalar_int(claims_count) || claims_count < 1) return(NULL)
-   if (!scalar_int(ibnr_count) || ibnr_count < 1) return(NULL)
+   if (!.sicr_scalar_int(claims_count) || claims_count < 1) return(NULL)
+   if (!.sicr_scalar_int(ibnr_count) || ibnr_count < 1) return(NULL)
 
    hist_dev_years_count <- prepared$hist_dev_years_count
    dev_years_count <- prepared$dev_years_count
-   if (!scalar_int(hist_dev_years_count) || hist_dev_years_count < 1) {
+   if (!.sicr_scalar_int(hist_dev_years_count) || hist_dev_years_count < 1) {
       return(NULL)
    }
-   if (!scalar_int(dev_years_count) ||
+   if (!.sicr_scalar_int(dev_years_count) ||
        dev_years_count != hist_dev_years_count + 250) return(NULL)
    first_orig_year <- prepared$first_orig_year
-   if (!scalar_int(first_orig_year)) return(NULL)
+   if (!.sicr_scalar_int(first_orig_year)) return(NULL)
 
    history <- prepared$history
    if (!is.matrix(history) || !is.double(history) ||
@@ -597,6 +598,7 @@ sicr <- function(n,
    }
 
    list(
+      include_ibnr = 1L,
       ibnr_count = as.integer(ibnr_count),
       hist_dev_years_count = as.integer(hist_dev_years_count),
       dev_years_count = as.integer(dev_years_count),
@@ -616,18 +618,9 @@ sicr <- function(n,
    )
 }
 
-.sicr_ibnr_cpp_precheck <- function(prepared) {
-   if (!identical(RNGkind()[3], "Rejection")) return(FALSE)
-   !is.null(.sicr_ibnr_cpp_data(prepared))
-}
-
 # Validate and flatten annuity inputs for the C++ kernel; NULL means fall back
 # to the unchanged R engine.
 .sicr_annuity_cpp_data <- function(prepared) {
-   scalar_int <- function(x) {
-      is.numeric(x) && length(x) == 1L && !is.na(x) &&
-         is.finite(x) && x == floor(x)
-   }
    include_active <- isTRUE(prepared$include_active_annuities)
    include_future <- isTRUE(prepared$include_future_annuities)
    if (!include_active && !include_future) {
@@ -645,7 +638,7 @@ sicr <- function(n,
    }
 
    claims_count <- prepared$claims_count
-   if (!scalar_int(claims_count) || claims_count < 1) return(NULL)
+   if (!.sicr_scalar_int(claims_count) || claims_count < 1) return(NULL)
    large_claims_list <- prepared$large_claims_list
    if (is.null(large_claims_list) ||
        NROW(large_claims_list) != claims_count) return(NULL)
@@ -661,7 +654,7 @@ sicr <- function(n,
 
    used_columns <- prepared$used_columns
    end_of_tail <- prepared$end_of_tail
-   if (!scalar_int(used_columns) || !scalar_int(end_of_tail) ||
+   if (!.sicr_scalar_int(used_columns) || !.sicr_scalar_int(end_of_tail) ||
        end_of_tail < 1) return(NULL)
 
    active_payments <- prepared$active_annuities_payments
@@ -756,66 +749,59 @@ sicr <- function(n,
    )
 }
 
-.sicr_annuity_cpp_precheck <- function(prepared) {
-   !is.null(.sicr_annuity_cpp_data(prepared))
-}
-
-.sicr_cpp_eligible <- function(prepared, n) {
-   scalar_int <- function(x) {
-      is.numeric(x) && length(x) == 1L && !is.na(x) &&
-         is.finite(x) && x == floor(x)
-   }
-   if (!scalar_int(n) || n < 1) return(FALSE)
+# All C++ kernel inputs, checked once; NULL means fall back to the R engine.
+.sicr_cpp_inputs <- function(prepared, n) {
+   if (!.sicr_scalar_int(n) || n < 1) return(NULL)
 
    claims_count <- prepared$claims_count
    start_of_tail <- prepared$start_of_tail
    end_of_tail <- prepared$end_of_tail
    nres <- prepared$number_of_reserve_classes
    used_columns <- prepared$used_columns
-   if (!scalar_int(claims_count) || claims_count < 1) return(FALSE)
-   if (!scalar_int(start_of_tail) || !scalar_int(end_of_tail) ||
-       !scalar_int(nres) || !scalar_int(used_columns)) return(FALSE)
+   if (!.sicr_scalar_int(claims_count) || claims_count < 1) return(NULL)
+   if (!.sicr_scalar_int(start_of_tail) || !.sicr_scalar_int(end_of_tail) ||
+       !.sicr_scalar_int(nres) || !.sicr_scalar_int(used_columns)) return(NULL)
    if (start_of_tail < 2 || nres < 1 || end_of_tail < start_of_tail ||
        end_of_tail < 1 || end_of_tail > used_columns ||
-       used_columns > 250) return(FALSE)
+       used_columns > 250) return(NULL)
 
    mat_list <- prepared$pools_as_matrix
-   if (!is.list(mat_list) || length(mat_list) < 2L) return(FALSE)
+   if (!is.list(mat_list) || length(mat_list) < 2L) return(NULL)
    pools_matrix <- mat_list[[2]]
    if (!is.matrix(pools_matrix) || !is.double(pools_matrix) ||
-       nrow(pools_matrix) < 1L || ncol(pools_matrix) < 2L) return(FALSE)
-   if (!all(is.finite(pools_matrix))) return(FALSE)
+       nrow(pools_matrix) < 1L || ncol(pools_matrix) < 2L) return(NULL)
+   if (!all(is.finite(pools_matrix))) return(NULL)
    pool_classes <- pools_matrix[, 2]
    if (any(pool_classes != floor(pool_classes)) ||
-       any(pool_classes < 0) || any(pool_classes > nres - 1)) return(FALSE)
+       any(pool_classes < 0) || any(pool_classes > nres - 1)) return(NULL)
 
    lookup_len <- (start_of_tail - 1) * nres
    lookup_start <- prepared$pool_lookup_start
    lookup_size <- prepared$pool_lookup_size
    if (!is.numeric(lookup_start) || !is.numeric(lookup_size) ||
        length(lookup_start) != lookup_len ||
-       length(lookup_size) != lookup_len) return(FALSE)
+       length(lookup_size) != lookup_len) return(NULL)
    if (!all(is.finite(lookup_start)) || !all(is.finite(lookup_size)) ||
        any(lookup_start != floor(lookup_start)) ||
        any(lookup_size != floor(lookup_size)) ||
        any(lookup_start < 1) || any(lookup_size < 0) ||
        any(lookup_start > nrow(pools_matrix)) ||
-       any(lookup_start + lookup_size - 1 > nrow(pools_matrix))) return(FALSE)
+       any(lookup_start + lookup_size - 1 > nrow(pools_matrix))) return(NULL)
 
    factors <- prepared$future_transition_factors
    if (!is.numeric(factors) || length(factors) < used_columns ||
-       !all(is.finite(factors[seq_len(used_columns)]))) return(FALSE)
+       !all(is.finite(factors[seq_len(used_columns)]))) return(NULL)
 
    initial_class <- prepared$initial_reserve_class
    initial_dev <- prepared$initial_dev_year
    if (!is.numeric(initial_class) || !is.numeric(initial_dev) ||
        length(initial_class) != claims_count ||
-       length(initial_dev) != claims_count) return(FALSE)
+       length(initial_dev) != claims_count) return(NULL)
    if (!all(is.finite(initial_class)) || !all(is.finite(initial_dev)) ||
        any(initial_class != floor(initial_class)) ||
        any(initial_dev != floor(initial_dev)) ||
        any(initial_class < 0) || any(initial_class > nres - 1) ||
-       any(initial_dev < 1)) return(FALSE)
+       any(initial_dev < 1)) return(NULL)
 
    if (isTRUE(prepared$include_reinsurance)) {
       xl_state <- prepared$xl_state
@@ -823,36 +809,56 @@ sicr <- function(n,
       xl_indices <- prepared$xl_indices_per_claim
       if (is.null(xl_state) || !is.matrix(history) ||
           !is.double(history) || !all(is.finite(history)) ||
-          nrow(history) != claims_count) return(FALSE)
+          nrow(history) != claims_count) return(NULL)
       historical_columns <- ncol(history)
       future_columns <- 250L
       if (!is.matrix(xl_indices) || !is.double(xl_indices) ||
           nrow(xl_indices) != claims_count ||
           ncol(xl_indices) != historical_columns + future_columns) {
-         return(FALSE)
+         return(NULL)
       }
       future_indices <- xl_indices[
          , historical_columns + seq_len(future_columns), drop = FALSE]
       if (!all(is.finite(future_indices)) ||
-          !all(future_indices > 0)) return(FALSE)
+          !all(future_indices > 0)) return(NULL)
       for (field in c("priority", "limit", "quota_factor",
                       "y_history_end")) {
          value <- xl_state[[field]]
          if (!is.numeric(value) || length(value) != claims_count ||
-             !all(is.finite(value))) return(FALSE)
+             !all(is.finite(value))) return(NULL)
       }
    }
 
    if (isTRUE(prepared$include_ibnr)) {
-      if (!.sicr_ibnr_cpp_precheck(prepared)) return(FALSE)
+      if (!identical(RNGkind()[3], "Rejection")) return(NULL)
+      ibnr <- .sicr_ibnr_cpp_data(prepared)
+      if (is.null(ibnr)) return(NULL)
+   } else {
+      ibnr <- list(
+         include_ibnr = 0L,
+         ibnr_count = 0L,
+         hist_dev_years_count = 0L,
+         dev_years_count = 250L,
+         ibnr_origin_years = numeric(0),
+         claims_origin_years = numeric(0),
+         ibnr_pool_indices = integer(0),
+         ibnr_pool_start = integer(0),
+         ibnr_pool_length = integer(0),
+         ibnr_leading_zeros = numeric(0),
+         first_orig_year = 0,
+         all_transition_factors = numeric(0),
+         transition_factor_offset = 0,
+         ibnr_xl_indices_per_claim = matrix(numeric(0), 0L, 0L),
+         ibnr_xl_priority = numeric(0),
+         ibnr_xl_limit = numeric(0),
+         ibnr_xl_quota_factor = numeric(0)
+      )
    }
 
-   if (isTRUE(prepared$include_active_annuities) ||
-       isTRUE(prepared$include_future_annuities)) {
-      if (!.sicr_annuity_cpp_precheck(prepared)) return(FALSE)
-   }
+   annuities <- .sicr_annuity_cpp_data(prepared)
+   if (is.null(annuities)) return(NULL)
 
-   TRUE
+   list(ibnr = ibnr, annuities = annuities)
 }
 
 .sicr_simulate <- function(prepared, n, seed, progress, summary, detailed_export) {
@@ -1202,9 +1208,10 @@ sicr <- function(n,
    }
 
    engine <- getOption("sicr.engine", "cpp")
-   use_cpp <- identical(engine, "cpp") &&
-      !detailed_export &&
-      .sicr_cpp_eligible(prepared, n)
+   cpp_inputs <- if (identical(engine, "cpp") && !detailed_export) {
+      .sicr_cpp_inputs(prepared, n)
+   }
+   use_cpp <- !is.null(cpp_inputs)
 
    set.seed(seed)
 
@@ -1217,7 +1224,6 @@ sicr <- function(n,
    ##### ---------- SAMPLING ---------- #####
    if (use_cpp) {
       .sicr_engine_stats$cpp <- .sicr_engine_stats$cpp + 1L
-      annuity_data <- .sicr_annuity_cpp_data(prepared)
       if (include_reinsurance) {
          history_arg <- history
          xl_indices_arg <- xl_indices_per_claim
@@ -1236,49 +1242,6 @@ sicr <- function(n,
          xl_limit_arg <- numeric(0)
          xl_quota_factor_arg <- numeric(0)
          xl_y_history_end_arg <- numeric(0)
-      }
-      if (include_ibnr) {
-         ibnr_data <- .sicr_ibnr_cpp_data(prepared)
-         ibnr_args <- list(
-            include_ibnr = 1L,
-            ibnr_count = ibnr_data$ibnr_count,
-            hist_dev_years_count = ibnr_data$hist_dev_years_count,
-            dev_years_count = ibnr_data$dev_years_count,
-            ibnr_origin_years = ibnr_data$ibnr_origin_years,
-            claims_origin_years = ibnr_data$claims_origin_years,
-            ibnr_pool_indices = ibnr_data$ibnr_pool_indices,
-            ibnr_pool_start = ibnr_data$ibnr_pool_start,
-            ibnr_pool_length = ibnr_data$ibnr_pool_length,
-            ibnr_leading_zeros = ibnr_data$ibnr_leading_zeros,
-            first_orig_year = ibnr_data$first_orig_year,
-            all_transition_factors = ibnr_data$all_transition_factors,
-            transition_factor_offset = ibnr_data$transition_factor_offset,
-            ibnr_xl_indices_per_claim =
-               ibnr_data$ibnr_xl_indices_per_claim,
-            ibnr_xl_priority = ibnr_data$ibnr_xl_priority,
-            ibnr_xl_limit = ibnr_data$ibnr_xl_limit,
-            ibnr_xl_quota_factor = ibnr_data$ibnr_xl_quota_factor
-         )
-      } else {
-         ibnr_args <- list(
-            include_ibnr = 0L,
-            ibnr_count = 0L,
-            hist_dev_years_count = 0L,
-            dev_years_count = 250L,
-            ibnr_origin_years = numeric(0),
-            claims_origin_years = numeric(0),
-            ibnr_pool_indices = integer(0),
-            ibnr_pool_start = integer(0),
-            ibnr_pool_length = integer(0),
-            ibnr_leading_zeros = numeric(0),
-            first_orig_year = 0,
-            all_transition_factors = numeric(0),
-            transition_factor_offset = 0,
-            ibnr_xl_indices_per_claim = matrix(numeric(0), 0L, 0L),
-            ibnr_xl_priority = numeric(0),
-            ibnr_xl_limit = numeric(0),
-            ibnr_xl_quota_factor = numeric(0)
-         )
       }
       cpp_args <- list(
          known = list(
@@ -1303,18 +1266,8 @@ sicr <- function(n,
             xl_quota_factor = xl_quota_factor_arg,
             xl_y_history_end = xl_y_history_end_arg
          ),
-         ibnr = ibnr_args,
-         annuities = annuity_data[c(
-            "include_active_annuities",
-            "active_annuities_payments",
-            "active_annuities_probabilities",
-            "active_annuity_claim_index",
-            "include_future_annuities",
-            "future_annuities_payments",
-            "future_annuities_probabilities",
-            "future_annuity_ratio",
-            "future_dev_year_since_large"
-         )]
+         ibnr = cpp_inputs$ibnr,
+         annuities = cpp_inputs$annuities
       )
       progress_callback <- if (progress) {
          function(done) {
