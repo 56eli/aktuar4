@@ -2041,7 +2041,7 @@ const protokollText = (meta) => {
   lines.push('sicrcpp Protokoll');
   lines.push('Zeit (UTC): ' + z.toISOString());
   lines.push('Zeit (lokal): ' + z.toLocaleString('de-DE'));
-  lines.push('Seite: sicrcpp offline ' + (meta.seitenVersion || SEITEN_VERSION));
+  lines.push('Seite: sicrcpp ' + (LOKAL ? 'offline ' : 'online ') + (meta.seitenVersion || SEITEN_VERSION));
   lines.push('sicrcpp: ' + ((meta.versionen && meta.versionen.sicrcpp) || 'unbekannt'));
   lines.push('R: ' + ((meta.versionen && meta.versionen.r) || 'unbekannt'));
   lines.push('webR: ' + ((meta.versionen && meta.versionen.webR) || 'nicht verfügbar'));

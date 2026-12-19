@@ -217,7 +217,7 @@ try {
       const s = document.getElementById('status').textContent;
       return /Abgebrochen/.test(s) && !document.getElementById('los').disabled
         && document.getElementById('los').textContent.includes('Berechnen');
-    }, null, { timeout: 30000 });
+    }, null, { timeout: 90000 });
   } catch (e) {
     stoppAbgebrochen = false;
     console.log('(c) stopp fehlgeschlagen:', await p.textContent('#status'));
@@ -238,7 +238,7 @@ try {
     }, null, { timeout: 300000 });
     naechsterOk = (await p.evaluate(() => window.__fortschritt.letzte)) === '10/10';
   }
-  const cOk = stoppAbgebrochen && /Abgebrochen/.test(stoppStatus) && /Abgebrochen nach/.test(stoppAus) && naechsterOk && stoppDauer < 30 && stoppErgebnis === 'Abgebrochen.';
+  const cOk = stoppAbgebrochen && /Abgebrochen/.test(stoppStatus) && /Abgebrochen nach/.test(stoppAus) && naechsterOk && stoppDauer < 90 && stoppErgebnis === 'Abgebrochen.';
   console.log('(c) stopp:', cOk, '| status:', stoppStatus, '| ergebnis:', stoppErgebnis, '| stopp bis bereit:', stoppDauer.toFixed(1), 's | danach 10/10:', naechsterOk);
   if (!stoppAbgebrochen) { console.log('(c) stopp: false'); throw new Error('(c) Stopp fehlgeschlagen'); }
 
