@@ -153,6 +153,24 @@ try {
     && new RegExp('Abgebrochen nach (?:' + dauerMuster + ')').test(syntaxAus)
     && await p.evaluate(() => !!document.querySelector('.zeile-fehler'));
   console.log('syntaxfehler:', syntax, '|', syntaxStatus);
+  // dplyr und tidyr liegen im Repo, werden aber erst geladen, wenn ein Skript sie nennt.
+  // Vorher nicht installiert; der Name ist zerlegt, damit diese Prüfung selbst nichts nachlädt.
+  await p.evaluate(() => { document.getElementById('status').className = '';
+    document.querySelector('.CodeMirror').CodeMirror.setValue('cat("VOR", nzchar(system.file(package = paste0("dpl", '
+      + '"yr"))), "\\n")\n'); });
+  await p.keyboard.press('Control+Enter');
+  await p.waitForFunction(() => ['ok', 'fehler'].includes(document.getElementById('status').className), null,
+    { timeout: 120000 });
+  const vorAbruf = !(await p.textContent('#out')).includes('VOR FALSE');
+  await p.evaluate(() => { document.getElementById('status').className = '';
+    document.querySelector('.CodeMirror').CodeMirror.setValue('library(dplyr)\nx <- tidyr::pivot_longer('
+      + 'tibble(a = 1, b = 2), everything()) %>% mutate(w = value * 2)\ncat("ABRUF", sum(x$w), "\\n")\n'); });
+  await p.keyboard.press('Control+Enter');
+  await p.waitForFunction(() => ['ok', 'fehler'].includes(document.getElementById('status').className), null,
+    { timeout: 300000 });
+  const abrufStatus = await p.textContent('#status');
+  const abruf = !vorAbruf && abrufStatus.startsWith('Fertig') && (await p.textContent('#out')).includes('ABRUF 6');
+  console.log('dplyr auf abruf:', abruf, '| vorher geladen:', vorAbruf, '|', abrufStatus);
 
   // (a) Eigene Eingabe: exposure.csv hochladen, für Exposure wählen, n = 37 rechnen.
   await p.click('#beispiel');
@@ -508,7 +526,7 @@ try {
     && ['Kennzahlen', 'Anfalljahr', 'Zahlungsjahr', 'Protokoll'].every((n) => sheetNames.includes(n));
   console.log('(m) excel vollstaendig:', mOk, '|', xlsxName, '| sheets:', sheetNames.join(', '));
 
-  ok = fehler && syntax && balken && pille && /\nDONE\n$/.test(text) && cpp > 0 && aussen.length === 0 && 'sim_result.rds' in dateien
+  ok = fehler && syntax && abruf && balken && pille && /\nDONE\n$/.test(text) && cpp > 0 && aussen.length === 0 && 'sim_result.rds' in dateien
     && editor && !!laufzeit && f.meldungen > 0 && /^(\d+)\/\1$/.test(f.letzte || '')
     // live: die erste Meldung kam mindestens 0,5 s vor Laufende an (gemessen 1,4–1,7 s), nicht gesammelt am Ende.
     && f.erste_ms != null && f.ende_ms - f.erste_ms > 500
