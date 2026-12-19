@@ -28,10 +28,25 @@ local({
       return(list(payload = "nicht gefunden", "content-type" = "text/plain", headers = NULL, 404L))
     }
     ext <- tools::file_ext(f)
-    list(file = f, "content-type" = if (ext %in% names(typen)) typen[[ext]] else "application/octet-stream")
+    typ <- if (ext %in% names(typen)) typen[[ext]] else "application/octet-stream"
+    # ETag + no-cache: der Browser fragt jedes Mal nach, lädt aber nur Geändertes neu (304). So bleiben
+    # R.wasm und die Pakete im Cache und kompiliert, und ein neues Zip wird trotzdem nie aus altem Cache gelesen.
+    etag <- sprintf('"%.0f-%.0f"', file.size(f), as.numeric(file.mtime(f)))
+    kopf <- c(paste("ETag:", etag), "Cache-Control: no-cache")
+    anfrage <- if (is.raw(headers)) rawToChar(headers) else ""
+    inm <- regmatches(anfrage, regexpr("(?im)^if-none-match:[^\r\n]*", anfrage, perl = TRUE))
+    if (length(inm) && grepl(etag, inm, fixed = TRUE)) {
+      return(list(payload = "", "content-type" = typ, headers = kopf, 304L))
+    }
+    list(file = f, "content-type" = typ, headers = kopf)
   }
 
+  # Fester Port zuerst: der Browser bindet Cache und gemerkte Dateien an Adresse samt Port; ein neuer Port je
+  # Start hieße jedes Mal Kaltstart und vergessene Dateien. Ist er belegt, nimmt R einen der Zufallsports dahinter.
+  # Läuft der Hilfe-Server schon (etwa in RStudio), bleibt es bei dessen Port.
+  alt <- options(help.ports = c(27353L, as.integer(10000 + 22000 * stats::runif(10))))
   port <- suppressMessages(tools::startDynamicHelp(NA))
+  options(alt)
   assign("sicrcpp", ausliefern, envir = tools:::.httpd.handlers.env)
   url <- sprintf("http://127.0.0.1:%d/custom/sicrcpp/index.html", port)
   cat("sicrcpp offline läuft unter", url, "\n")
