@@ -1,14 +1,17 @@
 // node offline/test.mjs <ordner sicrcpp-offline> <ausgabeordner>
-// Startet <ordner>/start.R mit Rscript, öffnet die Seite mit ?auto=1 in Chromium, bricht jede Anfrage ab, die
-// nicht an 127.0.0.1 geht (= offline), wartet auf DONE/ERROR und legt die Ergebnisdateien im Ausgabeordner ab.
-// Exit 1, wenn die Seite nicht mit DONE endet, der C++-Kern nicht lief, eine Anfrage nach außen ging, der Editor
-// fehlt, der sicr()-Fortschritt nicht bis n/n ankam, die Laufzeit nicht als m:ss.mmm dasteht oder ein Fehler im
-// Skript (mit Strg+Enter gestartet) nicht mit Zeile und auf Deutsch gemeldet wird.
+// Startet <ordner>/start.R mit Rscript, öffnet die Seite in Chromium (erst ohne ?auto für die Startfotos, dann mit
+// ?auto=1), bricht jede Anfrage ab, die nicht an 127.0.0.1 geht (= offline), wartet auf DONE/ERROR und legt die
+// Ergebnisdateien im Ausgabeordner ab. Prüft zusätzlich eigene Eingabedateien, Spalten-/Uploadprüfung, Stopp,
+// Verlauf, Tabellenkopie, Skript öffnen, Datei-Persistenz und Downloadnamen.
+// Exit 1, wenn eine der Prüfungen (Start, default, Formular, eigene Eingaben, Uploadcheck, Stopp, Verlauf,
+// Kopieren, Skript öffnen, Merken, Downloadname) fehlschlägt, eine Anfrage nach außen ging oder ein Fehler
+// nicht mit Zeile und auf Deutsch gemeldet wird.
 // PW_MODULE: Ordner mit node_modules (Standard: global), PW_PAKET: playwright oder playwright-core,
 // PW_CHANNEL: z. B. chrome (Browser des CI-Rechners).
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
-import { createRequire } from 'node:module';
+import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const [ordner, ausgabe] = process.argv.slice(2).map((p) => path.resolve(p));
+const testdaten = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'testdaten');
 const { chromium } = createRequire(process.env.PW_MODULE || '/usr/local/lib/node_modules/')(process.env.PW_PAKET || 'playwright');
 const r = spawn('Rscript', [path.join(ordner, 'start.R'), '--kein-browser'], { stdio: ['ignore', 'pipe', 'inherit'] });
 const url = await new Promise((ok, nein) => {
@@ -19,13 +22,61 @@ const url = await new Promise((ok, nein) => {
 let ok = false;
 const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
 try {
-  const p = await b.newPage(); const aussen = [];
+  const kontext = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2,
+    colorScheme: 'light', acceptDownloads: true });
+  const p = await kontext.newPage(); const aussen = [];
   await p.route('**/*', (q) => { const u = new URL(q.request().url()); if (u.hostname === '127.0.0.1') return q.continue(); aussen.push(u.href); return q.abort(); });
   p.on('console', (m) => console.log('konsole:', m.text()));
   p.on('pageerror', (e) => console.log('seitenfehler:', e.message));
   p.on('requestfailed', (q) => console.log('anfrage fehlgeschlagen:', q.url(), q.failure()?.errorText));
+  const bild = (name, opts = {}) => p.screenshot({ path: path.join(ausgabe, name), ...opts });
+  const skriptText = () => p.evaluate(() => {
+    const cm = document.querySelector('.CodeMirror');
+    return cm && cm.CodeMirror ? cm.CodeMirror.getValue() : document.getElementById('skript').value;
+  });
+  const ohneEndLeer = (s) => s.replace(/[ \t]+$/gm, '').replace(/\s+$/, '');
+  const dauerMuster = '\\d+,\\d s|\\d+ min \\d+ s';
+  const dauerRegex = new RegExp('(?:' + dauerMuster + ')');
+  const leseBrutto = () => p.evaluate(() => {
+    const tr = [...document.querySelectorAll('#kennzahlen-body tr')].find((x) => x.dataset.kennzahl === 'brutto');
+    const text = tr ? tr.querySelector('td').textContent.trim() : '';
+    const zahl = Number(text.replace(/\./g, '').replace(',', '.'));
+    return { text, zahl };
+  });
+  fs.mkdirSync(ausgabe, { recursive: true });
+
+  // Erst ohne ?auto: Startbilder vor dem ersten Lauf, Skript aus Einstellungen und Custom-Pfad prüfen.
+  await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await p.waitForFunction(() => !document.getElementById('los').disabled, null, { timeout: 300000 });
+  const beispielText = await p.evaluate(() => fetch('beispiel.R').then((r) => r.text()));
+  const startSkript = await skriptText();
+  const beispielGleich = ohneEndLeer(startSkript) === ohneEndLeer(beispielText);
+  console.log('beispiel.R:', beispielGleich);
+  const umbrechenVorher = await p.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getOption('lineWrapping'));
+  await p.click('#umbrechen');
+  const umbrechenAus = await p.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getOption('lineWrapping'));
+  await p.click('#umbrechen');
+  const umbrechenWieder = await p.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getOption('lineWrapping'));
+  const umbrechenOk = umbrechenVorher === true && umbrechenAus === false && umbrechenWieder === true;
+  console.log('umbrechen:', umbrechenOk);
+  await p.selectOption('#thema', 'hell'); await bild('start-hell.png');
+  await p.selectOption('#thema', 'dunkel'); await bild('start-dunkel.png');
+  await p.selectOption('#thema', 'hell');
+  await p.uncheck('#renten');
+  const rentenAus = (await skriptText()).includes('active_annuities = NULL');
+  console.log('renten aus:', rentenAus);
+  await p.check('#renten');
+  await p.locator('.CodeMirror').click();
+  await p.keyboard.type('#x');
+  await p.waitForFunction(() => !document.getElementById('custom-hinweis').hidden, null, { timeout: 5000 });
+  const customAktiv = await p.evaluate(() => !document.getElementById('custom-hinweis').hidden && document.getElementById('n').disabled);
+  await p.click('#neu-erzeugen');
+  const wiederFrei = await p.evaluate(() => document.getElementById('custom-hinweis').hidden && !document.getElementById('n').disabled);
+  console.log('custom-hinweis:', customAktiv, '| neu erzeugt frei:', wiederFrei);
+
+  // Jetzt der eigentliche Testlauf mit ?auto=1.
   const t0 = Date.now();
-  await p.goto(url + '?auto=1');
+  await p.goto(url + '?auto=1', { waitUntil: 'domcontentloaded', timeout: 120000 });
   try {
     await p.waitForFunction(() => /\n(DONE|ERROR)\n$/.test(document.getElementById('out').textContent), null, { timeout: 900000 });
   } catch (e) {
@@ -33,7 +84,7 @@ try {
     throw e;
   }
   const text = await p.textContent('#out');
-  fs.mkdirSync(ausgabe, { recursive: true }); fs.writeFileSync(path.join(ausgabe, 'ausgabe.txt'), text);
+  fs.writeFileSync(path.join(ausgabe, 'ausgabe.txt'), text);
   // Bei Erfolg reicht das Ende; bei einem Fehler die ganze Ausgabe, damit der auslösende Befehl sichtbar ist.
   console.log(/\nDONE\n$/.test(text) ? text.split('\n').slice(-25).join('\n') : text);
   console.log('status:', await p.textContent('#status'), `(${((Date.now() - t0) / 1000).toFixed(1)} s ab Seitenaufruf)`);
@@ -41,24 +92,47 @@ try {
   const dateien = await p.evaluate(() => window.__ergebnis);
   for (const [n, b64] of Object.entries(dateien)) fs.writeFileSync(path.join(ausgabe, n), Buffer.from(b64, 'base64'));
   console.log('ergebnis:', Object.keys(dateien).join(', '), '| anfragen nach außen:', aussen.length, aussen.slice(0, 3));
-  // Seite: Editor geladen (app/cm/), sicr()-Fortschritt kam am Balken an, Laufzeit als m:ss.mmm.
+  // Seite: Editor geladen (app/cm/), sicr()-Fortschritt kam am Balken an, Laufzeit auf Deutsch.
   const editor = await p.evaluate(() => !!document.querySelector('.CodeMirror'));
   const f = await p.evaluate(() => window.__fortschritt);
-  const zeit = (text.match(/Fertig in (\d+:\d\d\.\d{3})/) || [])[1];
-  console.log('editor:', editor, '| laufzeit:', zeit, '| fortschritt:', f.meldungen, 'meldungen, letzte', f.letzte,
+  const laufzeit = (text.match(new RegExp('Fertig in (' + dauerMuster + ')')) || [])[1];
+  console.log('editor:', editor, '| laufzeit:', laufzeit, '| fortschritt:', f.meldungen, 'meldungen, letzte', f.letzte,
     `, erste ${f.erste_ms == null ? '-' : ((f.ende_ms - f.erste_ms) / 1000).toFixed(2)} s vor Laufende`);
   // Was man sieht: Balken voll mit „100 von 100“, Statuspille mit der Laufzeit.
   const balken = await p.evaluate(() => document.querySelector('#laufbalken > div').style.width === '100%'
     && /100 von 100 Realisierungen/.test(document.getElementById('laufinfo').textContent));
-  const pille = /^Fertig in \d+:\d\d\.\d{3} · /.test(await p.textContent('#status'));
-  console.log('balken:', balken, '| statuspille:', pille);
-  // Bildschirmfotos nach dem Lauf, hell und dunkel, zum Ansehen im Artefakt.
-  await p.setViewportSize({ width: 1440, height: 1000 });
-  await p.screenshot({ path: path.join(ausgabe, 'seite-hell.png'), fullPage: true });
-  await p.emulateMedia({ colorScheme: 'dark' });
-  await p.screenshot({ path: path.join(ausgabe, 'seite-dunkel.png'), fullPage: true });
-  await p.emulateMedia({ colorScheme: 'light' });
+  const pille = new RegExp('^Fertig in (?:' + dauerMuster + ') · ').test(await p.textContent('#status'));
+  const ergebnisSichtbar = await p.locator('#ansicht-ergebnis').isVisible();
+  console.log('balken:', balken, '| statuspille:', pille, '| ergebnis-tab:', ergebnisSichtbar);
+
+  // Bildschirmfotos nach dem Lauf: Ergebnis hell/dunkel, Dateien, Handy (390×844, ganze Seite).
+  await p.selectOption('#thema', 'hell'); await bild('ergebnis-hell.png');
+  await p.selectOption('#thema', 'dunkel'); await bild('ergebnis-dunkel.png');
+  await p.selectOption('#thema', 'hell');
+  await p.locator('.tab[data-ziel="ansicht-dateien"]').click();
+  await bild('dateien-hell.png');
+  await p.locator('.tab[data-ziel="ansicht-ergebnis"]').click();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await bild('handy.png', { fullPage: true });
+  await p.setViewportSize({ width: 1440, height: 900 });
+
+  // Formularpfad: n = 37 eintippen, Berechnen klicken, Ergebnis (Brutto > 0) prüfen.
+  await p.fill('#n', '37');
+  await p.click('#los');
+  await p.waitForFunction(() => {
+    const f = window.__fortschritt;
+    return f && f.letzte === '37/37' && document.getElementById('status').className === 'ok'
+      && /^Fertig in /.test(document.getElementById('status').textContent)
+      && !document.getElementById('los').disabled;
+  }, null, { timeout: 300000 });
+  const formF = await p.evaluate(() => window.__fortschritt);
+  const brutto = await leseBrutto();
+  const bruttoDefault37 = brutto.text;
+  const formOk = formF.letzte === '37/37' && Number.isFinite(brutto.zahl) && brutto.zahl > 0;
+  console.log('formular:', formOk, '| fortschritt:', formF.letzte, '| brutto:', brutto.text);
+
   // Fehlerpfad, gestartet mit Strg+Enter: Fehler mit Zeile auf Deutsch, Zeile im Editor markiert.
+  await p.selectOption('#thema', 'hell');
   await p.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.setValue('x <- 1\nprint(gibtsnicht)\n'));
   await p.keyboard.press('Control+Enter');
   await p.waitForFunction(() => document.getElementById('status').className === 'fehler', null, { timeout: 120000 });
@@ -66,18 +140,195 @@ try {
     && (await p.textContent('#out')).includes('(R meldet: ')
     && await p.evaluate(() => !!document.querySelector('.zeile-fehler'));
   console.log('fehlerpfad:', fehler, '|', (await p.textContent('#status')));
+  await bild('fehler-hell.png');
   // Syntaxfehler am Skriptende: R meldet Zeile 3, gezeigt und markiert wird die letzte Zeile (1).
   await p.evaluate(() => { document.getElementById('status').className = '';
     document.querySelector('.CodeMirror').CodeMirror.setValue('x <- c(1,\n'); });
   await p.keyboard.press('Control+Enter');
   await p.waitForFunction(() => document.getElementById('status').className === 'fehler', null, { timeout: 120000 });
   const syntaxStatus = await p.textContent('#status'), syntaxAus = await p.textContent('#out');
-  const syntax = /^Fehler in Zeile 1, nach \d+:\d\d\.\d{3}$/.test(syntaxStatus) && syntaxAus.includes('Fehler in Zeile 1: ')
-    && /Abgebrochen nach \d+:\d\d\.\d{3}/.test(syntaxAus) && await p.evaluate(() => !!document.querySelector('.zeile-fehler'));
+  const syntax = new RegExp('^Fehler in Zeile 1, nach (?:' + dauerMuster + ')$').test(syntaxStatus)
+    && syntaxAus.includes('Fehler in Zeile 1: ')
+    && new RegExp('Abgebrochen nach (?:' + dauerMuster + ')').test(syntaxAus)
+    && await p.evaluate(() => !!document.querySelector('.zeile-fehler'));
   console.log('syntaxfehler:', syntax, '|', syntaxStatus);
+
+  // (a) Eigene Eingabe: exposure.csv hochladen, für Exposure wählen, n = 37 rechnen.
+  await p.click('#beispiel');
+  await p.locator('#hochladen').setInputFiles(path.join(testdaten, 'exposure.csv'));
+  await p.waitForFunction(() => [...document.getElementById('exposure').options]
+    .some((o) => o.value === 'exposure.csv'), null, { timeout: 30000 });
+  await p.selectOption('#exposure', 'exposure.csv');
+  await p.fill('#n', '37');
+  await p.waitForFunction(() => /Noch Beispieldaten:/.test(document.getElementById('eigen-hinweis').textContent), null, { timeout: 5000 });
+  const eigenerSkript = await skriptText();
+  const warnung = await p.textContent('#eigen-hinweis');
+  const warnungSichtbar = await p.locator('#eigen-hinweis').isVisible();
+  const warnungAndere = ['Schadendaten', 'Indizes', 'Rückversicherung', 'Aktive Renten', 'Rentenpool', 'Sterbetafel', 'Altersverschiebung']
+    .every((x) => warnung.includes(x)) && !warnung.includes('Exposure');
+  const leseZeile = eigenerSkript.includes('exposure <- read.csv2("daten/exposure.csv", check.names = FALSE)');
+  const exposureVar = /\bexposure\s*=\s*exposure\b/.test(eigenerSkript);
+  const keinXmpl = !eigenerSkript.includes('exposure_xmpl');
+  console.log('(a) skript:', leseZeile, exposureVar, keinXmpl, '| warnung:', warnungSichtbar, warnung);
+  await p.selectOption('#thema', 'hell');
+  await p.click('#los');
+  await p.waitForFunction(() => {
+    const f = window.__fortschritt;
+    return f && f.letzte === '37/37' && document.getElementById('status').className === 'ok'
+      && /^Fertig in /.test(document.getElementById('status').textContent) && !document.getElementById('los').disabled;
+  }, null, { timeout: 300000 });
+  const bruttoEigen = await leseBrutto();
+  await bild('eingaben-hell.png');
+  const aOk = leseZeile && exposureVar && keinXmpl && warnungSichtbar && warnungAndere
+    && bruttoEigen.text === bruttoDefault37;
+  console.log('(a) eigener Input:', aOk, '| brutto eigen:', bruttoEigen.text, 'default:', bruttoDefault37);
+
+  // (b) Uploadkontrolle: exposure_kaputt.csv fehlt die Spalte Exposure.
+  await p.locator('#hochladen').setInputFiles(path.join(testdaten, 'exposure_kaputt.csv'));
+  await p.waitForFunction(() => [...document.getElementById('exposure').options]
+    .some((o) => o.value === 'exposure_kaputt.csv'), null, { timeout: 30000 });
+  await p.selectOption('#exposure', 'exposure_kaputt.csv');
+  await p.locator('.tab[data-ziel="ansicht-daten"]').click();
+  await p.waitForFunction(() => /Fehlt:\s*Exposure/.test(document.getElementById('dateien').textContent), null, { timeout: 30000 });
+  const datenText = await p.textContent('#dateien');
+  const fehltRot = await p.evaluate(() => {
+    const el = [...document.querySelectorAll('#dateien .datei-pruefzeile')].find((x) => /Fehlt:\s*Exposure/.test(x.textContent));
+    return !!el && el.classList.contains('fehler');
+  });
+  const fehltStatus = /Warnung: Fehlende Spalten/.test(await p.textContent('#status'));
+  const bOk = /Fehlt:\s*Exposure/.test(datenText) && fehltRot && fehltStatus;
+  console.log('(b) upload check:', bOk, '| status:', await p.textContent('#status'));
+  await p.selectOption('#thema', 'hell'); await bild('daten-hell.png');
+
+  // (c) Stopp: n = 5000 starten, nach 2 s abbrechen (wie ein Mensch, der sich vertippt hat), dann n = 10 erfolgreich.
+  await p.click('#beispiel');
+  await p.locator('.tab[data-ziel="ansicht-einstellungen"]').click();
+  await p.fill('#n', '5000');
+  await p.selectOption('#thema', 'hell');
+  await p.click('#los');
+  await p.waitForFunction(() => document.getElementById('los').textContent.trim() === 'Stopp', null, { timeout: 5000 });
+  await p.waitForTimeout(2000);
+  const stoppT0 = Date.now();
+  await p.click('#los');
+  let stoppAbgebrochen = true;
+  try {
+    await p.waitForFunction(() => {
+      const s = document.getElementById('status').textContent;
+      return /Abgebrochen/.test(s) && !document.getElementById('los').disabled
+        && document.getElementById('los').textContent.includes('Berechnen');
+    }, null, { timeout: 30000 });
+  } catch (e) {
+    stoppAbgebrochen = false;
+    console.log('(c) stopp fehlgeschlagen:', await p.textContent('#status'));
+  }
+  const stoppAus = await p.textContent('#out');
+  const stoppStatus = await p.textContent('#status');
+  const stoppDauer = (Date.now() - stoppT0) / 1000;
+  const stoppErgebnis = (await p.textContent('#ergebnis-leer')).trim();
+  await bild('stopp-hell.png');
+  let naechsterOk = false;
+  if (stoppAbgebrochen) {
+    await p.fill('#n', '10');
+    await p.click('#los');
+    await p.waitForFunction(() => {
+      const f = window.__fortschritt;
+      return f && f.letzte === '10/10' && document.getElementById('status').className === 'ok'
+        && /^Fertig in /.test(document.getElementById('status').textContent) && !document.getElementById('los').disabled;
+    }, null, { timeout: 300000 });
+    naechsterOk = (await p.evaluate(() => window.__fortschritt.letzte)) === '10/10';
+  }
+  const cOk = stoppAbgebrochen && /Abgebrochen/.test(stoppStatus) && /Abgebrochen nach/.test(stoppAus) && naechsterOk && stoppDauer < 30 && stoppErgebnis === 'Abgebrochen.';
+  console.log('(c) stopp:', cOk, '| status:', stoppStatus, '| ergebnis:', stoppErgebnis, '| stopp bis bereit:', stoppDauer.toFixed(1), 's | danach 10/10:', naechsterOk);
+  if (!stoppAbgebrochen) { console.log('(c) stopp: false'); throw new Error('(c) Stopp fehlgeschlagen'); }
+
+  // (h) Downloadname der Excel-Datei.
+  await p.locator('.tab[data-ziel="ansicht-dateien"]').click();
+  await p.waitForFunction(() => { const b = document.getElementById('excel-download'); return b && !b.hidden; }, null, { timeout: 10000 });
+  const [download] = await Promise.all([p.waitForEvent('download'), p.click('#excel-download')]);
+  const downloadDatei = download.suggestedFilename();
+  const hOk = /^sicr_\d{4}-\d{2}-\d{2}_\d{4}_n\d+_/.test(downloadDatei);
+  console.log('(h) download:', hOk, downloadDatei);
+  await download.cancel().catch(() => {});
+
+  // (e) Tabelle kopieren.
+  await kontext.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
+  await p.locator('.tab[data-ziel="ansicht-ergebnis"]').click();
+  await p.waitForFunction(() => !document.getElementById('ergebnis-kennzahlen').hidden, null, { timeout: 5000 });
+  await p.click('#tabelle-kopieren');
+  const clipboard = await p.evaluate(() => navigator.clipboard.readText());
+  const kopiertText = await p.textContent('#tabelle-kopieren');
+  const eOk = clipboard.startsWith('Kennzahl\tWert') && clipboard.includes('Netto') && kopiertText === 'Kopiert';
+  console.log('(e) kopieren:', eOk, '|', clipboard.split('\n')[0]);
+
+  // (d) Verlauf vor und nach dem Neuladen.
+  await p.locator('.tab[data-ziel="ansicht-verlauf"]').click();
+  await p.waitForFunction(() => document.querySelectorAll('#verlauf-body tr').length >= 2, null, { timeout: 5000 });
+  const verlaufVor = await p.evaluate(() => {
+    const rows = [...document.querySelectorAll('#verlauf-body tr')];
+    const erste = rows[0];
+    return { anzahl: rows.length, text: erste ? erste.textContent : '', n: erste ? erste.dataset.n : '',
+      netto: erste ? erste.dataset.netto : '' };
+  });
+  await p.selectOption('#thema', 'hell'); await bild('verlauf-hell.png');
+  const nettoAnzeige = Number(verlaufVor.netto).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const textOk = verlaufVor.text.includes('10') && verlaufVor.text.includes(nettoAnzeige)
+    && new RegExp(dauerMuster).test(verlaufVor.text);
+  const dVorOk = verlaufVor.anzahl >= 2 && verlaufVor.n === '10' && Number.isFinite(Number(verlaufVor.netto))
+    && Number(verlaufVor.netto) !== 0 && textOk;
+  await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await p.waitForFunction(() => !document.getElementById('los').disabled, null, { timeout: 300000 });
+  await p.locator('.tab[data-ziel="ansicht-verlauf"]').click();
+  await p.waitForFunction(() => document.querySelectorAll('#verlauf-body tr').length >= 2, null, { timeout: 5000 });
+  const verlaufNach = await p.evaluate(() => {
+    const rows = [...document.querySelectorAll('#verlauf-body tr')];
+    const erste = rows[0];
+    return { anzahl: rows.length, n: erste ? erste.dataset.n : '', netto: erste ? erste.dataset.netto : '' };
+  });
+  const dOk = dVorOk && verlaufNach.anzahl >= 2 && verlaufNach.n === '10' && Number.isFinite(Number(verlaufNach.netto));
+  console.log('(d) verlauf:', dOk, '| vor:', verlaufVor.anzahl, 'nach:', verlaufNach.anzahl, 'n:', verlaufNach.n);
+
+  // (g) Datei-Persistenz: off -> weg nach Neuladen, on -> exposure.csv wiederhergestellt.
+  await p.locator('.tab[data-ziel="ansicht-daten"]').click();
+  const dateienNachReload = await p.locator('#dateien tr:not(.datei-details)').count();
+  const hinweisOff = await p.textContent('#daten-persist-hinweis');
+  const merkenOff = await p.evaluate(() => !document.getElementById('dateien-merken').checked);
+  const gOffVor = dateienNachReload === 0 && /gehen beim Neuladen verloren/.test(hinweisOff) && merkenOff;
+  await p.locator('#hochladen').setInputFiles(path.join(testdaten, 'exposure.csv'));
+  await p.waitForFunction(() => document.getElementById('dateien').textContent.includes('exposure.csv'), null, { timeout: 30000 });
+  await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await p.waitForFunction(() => !document.getElementById('los').disabled, null, { timeout: 300000 });
+  await p.locator('.tab[data-ziel="ansicht-daten"]').click();
+  const nachReloadOff = await p.locator('#dateien tr:not(.datei-details)').count();
+  const keinExposure = !(await p.textContent('#dateien')).includes('exposure.csv');
+  const gOff = gOffVor && nachReloadOff === 0 && keinExposure;
+  await p.check('#dateien-merken');
+  await p.locator('#hochladen').setInputFiles(path.join(testdaten, 'exposure.csv'));
+  await p.waitForFunction(() => document.getElementById('dateien').textContent.includes('exposure.csv'), null, { timeout: 30000 });
+  await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await p.waitForFunction(() => !document.getElementById('los').disabled, null, { timeout: 300000 });
+  await p.locator('.tab[data-ziel="ansicht-daten"]').click();
+  await p.waitForFunction(() => document.getElementById('dateien').textContent.includes('exposure.csv'), null, { timeout: 10000 });
+  const datenG = await p.textContent('#dateien');
+  const gOn = datenG.includes('exposure.csv') && datenG.includes('aus letzter Sitzung wiederhergestellt');
+  const gOk = gOff && gOn;
+  console.log('(g) merken:', gOk, '| off:', gOff, '| on:', gOn);
+
+  // (f) Skript öffnen: Datei laden, Editorinhalt und Custom-Hinweis.
+  const testSkriptPfad = path.join(ausgabe, 'test-oeffnen.R');
+  const testSkriptInhalt = 'x <- 1\ncat("hallo")\n';
+  fs.writeFileSync(testSkriptPfad, testSkriptInhalt);
+  await p.locator('#skript-datei').setInputFiles(testSkriptPfad);
+  await p.waitForFunction(() => !document.getElementById('custom-hinweis').hidden, null, { timeout: 5000 });
+  const editorText = await skriptText();
+  const customSichtbar = await p.locator('#custom-hinweis').isVisible();
+  const fOk = editorText === testSkriptInhalt && customSichtbar;
+  console.log('(f) skript öffnen:', fOk);
+
   ok = fehler && syntax && balken && pille && /\nDONE\n$/.test(text) && cpp > 0 && aussen.length === 0 && 'sim_result.rds' in dateien
-    && editor && !!zeit && f.meldungen > 0 && /^(\d+)\/\1$/.test(f.letzte || '')
+    && editor && !!laufzeit && f.meldungen > 0 && /^(\d+)\/\1$/.test(f.letzte || '')
     // live: die erste Meldung kam mindestens 0,5 s vor Laufende an (gemessen 1,4–1,7 s), nicht gesammelt am Ende.
-    && f.erste_ms != null && f.ende_ms - f.erste_ms > 500;
+    && f.erste_ms != null && f.ende_ms - f.erste_ms > 500
+    && beispielGleich && rentenAus && customAktiv && wiederFrei && formOk && ergebnisSichtbar && umbrechenOk
+    && aOk && bOk && cOk && dOk && eOk && fOk && gOk && hOk;
 } finally { await b.close(); r.kill(); }
 process.exit(ok ? 0 : 1);
