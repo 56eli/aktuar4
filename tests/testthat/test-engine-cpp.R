@@ -395,28 +395,28 @@ test_that("IBNR precheck rejects invalid pools, shifts and calendar years", {
       exposure = exposure_xmpl,
       years_for_ibnr_pools = 2014:2023,
       reinsurance = reinsurance_xmpl)
-   expect_true(sicrcpp:::.sicr_ibnr_cpp_precheck(prep))
-   expect_true(sicrcpp:::.sicr_cpp_eligible(prep, 1))
+   expect_false(is.null(sicrcpp:::.sicr_ibnr_cpp_data(prep)))
+   expect_false(is.null(sicrcpp:::.sicr_cpp_inputs(prep, 1)))
 
    prep_empty <- prep
    first_dev <- prep$ibnr_list$Dev_year_of_growing_large[1]
    prep_empty$ibnr_pools[[first_dev - 1L]] <- integer(0)
-   expect_false(sicrcpp:::.sicr_ibnr_cpp_precheck(prep_empty))
-   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_empty, 1))
+   expect_null(sicrcpp:::.sicr_ibnr_cpp_data(prep_empty))
+   expect_null(sicrcpp:::.sicr_cpp_inputs(prep_empty, 1))
 
    prep_shift <- prep
    pool <- prep$ibnr_pools[[first_dev - 1L]]
    member <- pool[1]
    prep_shift$large_claims_list$Origin_year[member] <-
       prep$ibnr_list$Origin_year[1] + 1
-   expect_false(sicrcpp:::.sicr_ibnr_cpp_precheck(prep_shift))
-   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_shift, 1))
+   expect_null(sicrcpp:::.sicr_ibnr_cpp_data(prep_shift))
+   expect_null(sicrcpp:::.sicr_cpp_inputs(prep_shift, 1))
 
    prep_cal <- prep
    prep_cal$indices <- prep_cal$indices[
       prep_cal$indices$Calendar_year != 2020L, , drop = FALSE]
-   expect_false(sicrcpp:::.sicr_ibnr_cpp_precheck(prep_cal))
-   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_cal, 1))
+   expect_null(sicrcpp:::.sicr_ibnr_cpp_data(prep_cal))
+   expect_null(sicrcpp:::.sicr_cpp_inputs(prep_cal, 1))
 })
 
 test_that("cpp engine counter records only envelope dispatches", {
@@ -445,30 +445,30 @@ test_that("annuity precheck rejects duplicate claim ids, non-finite probs and ba
       age_shift = age_shift_xmpl,
       mortality = mortality_xmpl,
       reinsurance = reinsurance_xmpl)
-   expect_true(sicrcpp:::.sicr_annuity_cpp_precheck(prep))
-   expect_true(sicrcpp:::.sicr_cpp_eligible(prep, 1))
+   expect_false(is.null(sicrcpp:::.sicr_annuity_cpp_data(prep)))
+   expect_false(is.null(sicrcpp:::.sicr_cpp_inputs(prep, 1)))
 
    prep_dup <- prep
    prep_dup$large_claims_list$Claim_id[2] <-
       prep_dup$large_claims_list$Claim_id[1]
-   expect_false(sicrcpp:::.sicr_annuity_cpp_precheck(prep_dup))
-   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_dup, 1))
+   expect_null(sicrcpp:::.sicr_annuity_cpp_data(prep_dup))
+   expect_null(sicrcpp:::.sicr_cpp_inputs(prep_dup, 1))
 
    prep_prob <- prep
    prep_prob$active_annuities_probabilities[1, 1] <- Inf
-   expect_false(sicrcpp:::.sicr_annuity_cpp_precheck(prep_prob))
-   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_prob, 1))
+   expect_null(sicrcpp:::.sicr_annuity_cpp_data(prep_prob))
+   expect_null(sicrcpp:::.sicr_cpp_inputs(prep_prob, 1))
 
    prep_future_prob <- prep
    prep_future_prob$future_annuities_probabilities[1, 1] <- NaN
-   expect_false(sicrcpp:::.sicr_annuity_cpp_precheck(prep_future_prob))
-   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_future_prob, 1))
+   expect_null(sicrcpp:::.sicr_annuity_cpp_data(prep_future_prob))
+   expect_null(sicrcpp:::.sicr_cpp_inputs(prep_future_prob, 1))
 
    prep_pool <- prep
    pool_count <- nrow(prep_pool$future_annuities_payments)
    prep_pool$pools_as_matrix[[2]][1, 3] <- pool_count + 1
-   expect_false(sicrcpp:::.sicr_annuity_cpp_precheck(prep_pool))
-   expect_false(sicrcpp:::.sicr_cpp_eligible(prep_pool, 1))
+   expect_null(sicrcpp:::.sicr_annuity_cpp_data(prep_pool))
+   expect_null(sicrcpp:::.sicr_cpp_inputs(prep_pool, 1))
 })
 
 test_that("cpp engine result is bit-identical to the pre-restructure kernel", {
