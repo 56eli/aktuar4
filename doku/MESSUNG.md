@@ -61,7 +61,8 @@ Skripte und Rohdaten liegen in [`benchmarks/aktuar4/`](../benchmarks/aktuar4/):
 - `run.R`: ein Lauf in R.
 - `plan.sh`: alle sechs Läufe in R.
 - `compare.R`: der Vergleich der Ausgaben.
-- `webr-seite.mjs`: ein Lauf der Browser-Seite `pages/rechner.html`, mit dem CI-Artefakt `paket-wasm`.
+- Die Spalte „im Browser“ maß die alte Rechner-Seite `pages/rechner.html` (Stand `9f735db`, Skript
+  `webr-seite.mjs` dort). Seither ist der Rechner unter `/rechner/` derselbe Ordner wie im Offline-Zip.
 - `webr-offline.mjs`: ein Lauf des Offline-Zips `sicrcpp-offline.zip`.
 - `out/`: Zeiten, Zusammenfassungen und Vergleich; `times.txt` für R, `webr.txt` für Browser und Offline-Zip.
 

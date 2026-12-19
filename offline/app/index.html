@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>sicrcpp offline</title>
 <!-- Rechnet sicrcpp mit dem C++-Kern als WebAssembly in webR, ganz im Browser. Alle Dateien kommen aus diesem
-     Ordner (webr/, repo/, cm/), ausgeliefert von start.R über R's eingebauten Hilfe-Server; kein Netz nötig.
+     Ordner (webr/, repo/, cm/), ausgeliefert von start.R über R's eingebauten Hilfe-Server (kein Netz nötig) oder von GitHub Pages unter /rechner/.
      ?auto=1 führt das aktuelle Skript sofort aus und schreibt am Ende DONE oder ERROR (für den Test).
      cm/ ist CodeMirror 5 (Editor); fehlt es, bleibt das Skript ein einfaches Textfeld. -->
 <link rel="stylesheet" href="cm/codemirror.css">
@@ -548,8 +548,11 @@ themaWahl.addEventListener('change', () => {
   document.documentElement.dataset.thema = wert;
   localStorage.setItem(THEMA_KEY, wert);
 });
+// Derselbe Ordner läuft lokal über start.R und auf GitHub Pages unter /rechner/.
+const LOKAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
 $('statusleiste-text').textContent = 'Gerechnet wird im Browser; die Daten verlassen den Rechner nicht.'
-  + (['127.0.0.1', 'localhost'].includes(location.hostname) ? ' · lokal über start.R' : '');
+  + (LOKAL ? ' · lokal über start.R' : ' · Online-Fassung, dieselbe Seite wie im Offline-Zip');
+if (!LOKAL) { document.querySelector('.marke span').textContent = 'online'; document.title = 'sicrcpp online'; }
 
 // ---- Teilergrößen (wie RStudio: eine senkrechte, je Spalte eine waagerechte Trennlinie) ----
 const LAYOUT_KEY = 'sicr-layout';

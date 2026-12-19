@@ -15,7 +15,7 @@ zurück. Das Paket heißt `sicrcpp`, damit es neben dem Original installiert sei
 `sicr()` auf dem vollen Beispieldatensatz, Seed 12345, auf br1 (2 Kerne ARM). sicr 1.1.1 und aktuar3 gemessen am
 18.12.2026, aktuar4 am 19.12.2026:
 
-| Simulationen | sicr 1.1.1 | aktuar3 (R) | aktuar4 in R (C++) | aktuar4 im Browser (webR) | aktuar4 Offline-Zip (webR) |
+| Simulationen | sicr 1.1.1 | aktuar3 (R) | aktuar4 in R (C++) | aktuar4 im Browser (webR)² | aktuar4 Offline-Zip (webR) |
 |---:|---:|---:|---:|---:|---:|
 | 1.000 | 2 Min. 53 s | 53 s | 3,0 s | 28,5 s | 28,7 s |
 | 10.000 | 28 Min. 30 s | 8 Min. 5 s | 29 s | 4 Min. 36 s | 4 Min. 37 s |
@@ -24,6 +24,8 @@ zurück. Das Paket heißt `sicrcpp`, damit es neben dem Original installiert sei
 - **Browser und Offline-Zip:** derselbe C++-Kern als WebAssembly in webR. Das ist etwa 10-mal langsamer als in R,
   aber schneller als aktuar3.
 - **Ergebnisse:** Alle Varianten liefern dieselben Summen auf den Cent.
+- ² Gemessen mit der alten Rechner-Seite (Stand `9f735db`); seither ist der Rechner dieselbe Seite wie das
+  Offline-Zip, also gilt die Spalte daneben.
 
 Details: [doku/MESSUNG.md](doku/MESSUNG.md).
 
@@ -51,8 +53,12 @@ Realisationen. ¹ Ohne die R-Schleife um `roll_out_annuity`, die `Rprof` keiner 
 | Weg | Wo | Gut zu wissen |
 |---|---|---|
 | R-Paket installieren | [Paketquelle](https://56eli.github.io/aktuar4/), [Release v1.1.1](https://github.com/56eli/aktuar4/releases/tag/v1.1.1) | Schnellster Weg. Windows (R 4.5/4.6) bekommt ein fertiges Binärpaket ohne Rtools. Es enthält eine DLL; auf verwalteten Rechnern muss die IT sie freigeben. |
-| Im Browser | [Rechner-Seite](https://56eli.github.io/aktuar4/rechner.html) | Nichts zu installieren; C++-Kern als WebAssembly (webR), lädt webR aus dem Internet. Beispieldaten oder eine eigene Schaden-CSV; die Daten bleiben im Browser. |
-| Offline | [sicrcpp-offline.zip](https://56eli.github.io/aktuar4/offline/sicrcpp-offline.zip) | Eigene Daten, ohne Installation und ohne DLL; startet aus R oder RStudio im Browser. Anleitung: `LIESMICH.txt` im Zip. |
+| Im Browser | [Rechner](https://56eli.github.io/aktuar4/rechner/) | Nichts zu installieren. Dieselbe Seite wie im Offline-Zip, nur aus dem Netz geladen: R-Skript, eigene Dateien, Excel-Ausgabe; die Daten bleiben im Browser. |
+| Offline | [sicrcpp-offline.zip](https://56eli.github.io/aktuar4/offline/sicrcpp-offline.zip) | Eigene Daten, ohne Installation, ohne DLL und ohne Internet; startet aus R oder RStudio im Browser. Anleitung: `LIESMICH.txt` im Zip. |
+
+So sieht der Rechner aus (Ergebnis nach einem Lauf; weitere Ansichten in [`doku/bilder/`](doku/bilder/)):
+
+![Rechner: Skript links, Ergebnis rechts](doku/bilder/ergebnis-hell.png)
 
 ```r
 install.packages("sicrcpp", repos = c("https://56eli.github.io/aktuar4", getOption("repos")))
