@@ -1,7 +1,10 @@
 # The libraries lib-legacy (sicr 1.1.1 c0ad2ad), lib-ak3 (aktuar3 f5a48ed) and lib-ak4 live under $AKTUAR4_RUNS.
 # Args: <label> <lib> <n> ; times sicr() on the full example and saves output + summary.
 a <- commandArgs(TRUE); label <- a[1]; lib <- a[2]; n <- as.integer(a[3])
-.libPaths(c(lib, "/srv/cl1/aktuar4-Rlib", .libPaths())); suppressPackageStartupMessages(library(sicr))
+.libPaths(c(lib, "/srv/cl1/aktuar4-Rlib", .libPaths()))
+# Das Paket von aktuar4 heißt sicrcpp, Legacy und aktuar3 heißen sicr.
+pkg <- if (dir.exists(file.path(lib, "sicrcpp"))) "sicrcpp" else "sicr"
+suppressPackageStartupMessages(library(pkg, character.only = TRUE))
 rc <- c(1, 200001, 400001, 700001, 1400001)
 ecd <- prepare_data(claims_data = claims_data_xmpl, indices = indices_xmpl, threshold = 400000,
   first_orig_year = 1989, last_orig_year = 2023, expected_year_of_growing_large = 3,

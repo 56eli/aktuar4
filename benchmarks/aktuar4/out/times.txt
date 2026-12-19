@@ -4,3 +4,5 @@ legacy n=1000 elapsed=172.7 s  172.72 ms/realisation  started=2026-12-18 10:46:1
 ak4 n=10000 elapsed=37.9 s  3.79 ms/realisation  started=2026-12-18 10:49:05 UTC
 ak3 n=10000 elapsed=484.8 s  48.48 ms/realisation  started=2026-12-18 10:49:45 UTC
 legacy n=10000 elapsed=1710.4 s  171.04 ms/realisation  started=2026-12-18 10:57:53 UTC
+ak4 n=1000 elapsed=3.0 s  3.00 ms/realisation  started=2026-12-19 08:13:58 UTC
+ak4 n=10000 elapsed=28.7 s  2.87 ms/realisation  started=2026-12-19 08:14:03 UTC
