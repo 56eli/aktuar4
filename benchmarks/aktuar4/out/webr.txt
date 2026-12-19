@@ -1,7 +1,9 @@
 # Browser (webr-seite.mjs) und Offline-Zip (webr-offline.mjs), CI-Artefakte von 470def5, Chromium headless auf br1.
+# Zeilen 5 und 7: Vorversion von webr-offline.mjs (gleiche Messung, ältere Feldnamen: cpp_calls = engine_cpp_calls,
+# aussen = Anfragen nach außen, dazu die Zeit ab Seitenaufruf).
 seite n=1000 Gesamtzeit sicr(): 28,518 s | Klick bis fertig 29.4 s | Brutto 124.307.245,65 | fehler '' | 2026-12-19T08:18:03.370Z
 offline n=1000 DONE sicr() 28.69 s | Fertig in 0:32.801 | ab Seitenaufruf 49.6 s | cpp_calls 1 | aussen 0 | 2026-12-19T08:18:54.014Z
 seite n=10000 Gesamtzeit sicr(): 276,488 s | Klick bis fertig 277.3 s | Brutto 124.430.536,13 | fehler '' | 2026-12-19T08:23:54.524Z
 offline n=10000 DONE sicr() 277.01 s | Fertig in 4:40.684 | ab Seitenaufruf 296.5 s | cpp_calls 1 | aussen 0 | 2026-12-19T08:28:51.952Z
 offline n=1000 DONE sicr() 28.48 s | Fertig in 0:32.008 | engine_cpp_calls 1 | Anfragen nach außen 0 | 2026-12-19T08:31:31.122Z
-vergleich offline n=1000 sim_result gegen ak4-n1000.rds (in R): dim TRUE dimnames TRUE max rel 0
+vergleich offline n=1000 sim_result gegen ak4-n1000.rds (in R): dim TRUE dimnames TRUE max rel 0 | identical(sim_result, ak4) TRUE

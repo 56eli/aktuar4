@@ -37,8 +37,8 @@ schneller als Legacy sicr und knapp 2-mal schneller als aktuar3. Unterschiede zu
 
 - **Legacy und aktuar3** sind bitgleich.
 - **Browser:** „Brutto gesamt“ ist bei 1.000 und 10.000 Simulationen auf den Cent gleich.
-- **Offline-Zip:** `sim_result` ist bei 1.000 Simulationen bitgleich mit aktuar4 in R. CI vergleicht es bei jedem
-  Build mit 100 Simulationen.
+- **Offline-Zip:** `sim_result` ist bei 1.000 Simulationen bitgleich mit aktuar4 in R (`identical()`). CI
+  vergleicht es bei jedem Build mit 100 Simulationen.
 - **aktuar4** weicht davon in keiner Summe um einen Cent ab. Die größte Abweichung in einer einzelnen Zelle der
   Ausgabe beträgt 6·10⁻¹⁶ des größten Werts, also reine Rundung.
 - **Größenordnung der Rundung:** Der Unterschied zwischen 1.000 und 10.000 Simulationen (0,1 % brutto) ist
