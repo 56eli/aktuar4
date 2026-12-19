@@ -2213,10 +2213,13 @@ async function ausfuehren(code) {
   if (vorladen) { status('Pakete werden noch geladen …', 'laeuft'); await vorladen; }
   // dplyr und tidyr nur installieren, wenn das Skript sie nennt; aus demselben Grund vor Laufzeit und Stopp.
   const gesucht = AUF_ABRUF.filter((p) =>
-    new RegExp(`\\b(library|require|requireNamespace)\\(\\s*["']?${p}\\b|\\b${p}:::?`).test(code));
+    new RegExp(`\\b(library|require|requireNamespace)\\s*\\(\\s*(package\\s*=\\s*)?["']?${p}\\b|\\b${p}:::?`)
+      .test(code));
   const fehlt = gesucht.filter((p) => !aufAbruf.has(p));
   if (fehlt.length) {
-    const v = webR.installPackages(fehlt, { quiet: true }).catch(() => {});
+    // Schlägt es fehl, den Eintrag wieder löschen, damit der nächste Lauf es erneut versucht.
+    const v = webR.installPackages(fehlt, { quiet: true })
+      .catch(() => { for (const p of fehlt) if (aufAbruf.get(p) === v) aufAbruf.delete(p); });
     for (const p of fehlt) aufAbruf.set(p, v);
   }
   if (gesucht.length) {
