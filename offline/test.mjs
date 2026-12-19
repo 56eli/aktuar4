@@ -8,7 +8,8 @@
 // nicht mit Zeile und auf Deutsch gemeldet wird.
 // PW_MODULE: Ordner mit node_modules (Standard: global), PW_PAKET: playwright oder playwright-core,
 // PW_CHANNEL: z. B. chrome (Browser des CI-Rechners).
-import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
+import crypto from 'node:crypto';
 import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const [ordner, ausgabe] = process.argv.slice(2).map((p) => path.resolve(p));
 const testdaten = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'testdaten');
@@ -29,7 +30,7 @@ try {
   p.on('console', (m) => console.log('konsole:', m.text()));
   p.on('pageerror', (e) => console.log('seitenfehler:', e.message));
   p.on('requestfailed', (q) => console.log('anfrage fehlgeschlagen:', q.url(), q.failure()?.errorText));
-  const bild = (name, opts = {}) => p.screenshot({ path: path.join(ausgabe, name), ...opts });
+  const bild = (name, opts = {}) => p.screenshot({ path: path.join(ausgabe, name), timeout: 60000, ...opts });
   const skriptText = () => p.evaluate(() => {
     const cm = document.querySelector('.CodeMirror');
     return cm && cm.CodeMirror ? cm.CodeMirror.getValue() : document.getElementById('skript').value;
@@ -324,11 +325,195 @@ try {
   const fOk = editorText === testSkriptInhalt && customSichtbar;
   console.log('(f) skript öffnen:', fOk);
 
+  // ---- Neue Funktionen: Zerlegung, Protokoll, Vergleich, Plausibilität, Excel, Grafik ----
+  const parseDE = (t) => Number(String(t).replace(/\s/g, '').replace(/\./g, '').replace(',', '.'));
+  const warteLauf = async (ziel) => p.waitForFunction((n) => {
+    const f = window.__fortschritt;
+    return f && f.letzte === `${n}/${n}` && document.getElementById('status').className === 'ok'
+      && /^Fertig in /.test(document.getElementById('status').textContent)
+      && !document.getElementById('los').disabled;
+  }, ziel, { timeout: 300000 });
+  const leseNettoKennzahl = () => p.evaluate(() => {
+    const tr = document.querySelector('#kennzahlen-body tr[data-kennzahl="netto"]');
+    return tr ? { text: tr.querySelector('td').textContent.trim(), wert: Number(tr.dataset.wert) } : null;
+  });
+
+  // (i)+(j): Standardlauf n = 37 mit Beispieldaten (hochgeladene Datei bleibt unzugeordnet).
+  await p.click('#beispiel');
+  await p.locator('.tab[data-ziel="ansicht-einstellungen"]').click();
+  await p.selectOption('#thema', 'hell');
+  await p.fill('#n', '37');
+  const statusVor37 = await p.textContent('#status');
+  const lBeispielOk = !/Warnung: Plausibilität/.test(statusVor37);
+  await p.click('#los');
+  await warteLauf(37);
+  const kennNetto = await leseNettoKennzahl();
+  const keineWarnung37 = !/Warnung: Plausibilität/.test(await p.textContent('#status'));
+
+  await p.click('#ergebnis-wahl [data-ansicht="anfalljahr"]');
+  await p.waitForFunction(() => !document.getElementById('ansicht-anfalljahr').hidden
+    && document.querySelectorAll('#anfalljahr-body tr').length > 0, null, { timeout: 5000 });
+  const anf = await p.evaluate(() => [...document.querySelectorAll('#anfalljahr-body tr')].map((tr) => ({
+    label: tr.dataset.label, summe: tr.classList.contains('summe'), netto: Number(tr.dataset.netto),
+    zellen: [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()) })));
+  const anfDaten = anf.filter((r) => !r.summe);
+  const anfSumme = anf.find((r) => r.summe);
+  const anfSummeNetto = anfDaten.reduce((sum, r) => sum + r.netto, 0);
+  const anfOk = !!kennNetto && anfDaten.length > 5 && !!anfSumme
+    && Math.abs(anfSumme.netto - kennNetto.wert) < 0.005
+    && Math.abs(anfSummeNetto - kennNetto.wert) < 0.005
+    && Math.abs(parseDE(anfSumme.zellen[2]) - parseDE(kennNetto.text)) < 0.005;
+  await p.selectOption('#thema', 'hell');
+  await p.evaluate(() => { document.getElementById('ansicht-ergebnis').scrollTop = 0; });
+  await bild('anfalljahr-hell.png');
+
+  await p.click('#ergebnis-wahl [data-ansicht="zahlungsjahr"]');
+  await p.waitForFunction(() => !document.getElementById('ansicht-zahlungsjahr').hidden
+    && document.querySelectorAll('#zahlungsjahr-chart svg rect.netto-balken').length >= 5, null, { timeout: 5000 });
+  const zahl = await p.evaluate(() => ({
+    rows: [...document.querySelectorAll('#zahlungsjahr-body tr')].map((tr) => ({
+      label: tr.dataset.label, summe: tr.classList.contains('summe'), netto: Number(tr.dataset.netto),
+      zellen: [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()) })),
+    balken: document.querySelectorAll('#zahlungsjahr-chart svg rect.netto-balken').length,
+    svg: !!document.querySelector('#zahlungsjahr-chart svg') }));
+  const zahlDaten = zahl.rows.filter((r) => !r.summe);
+  const zahlSumme = zahl.rows.find((r) => r.summe);
+  const zahlSummeNetto = zahlDaten.reduce((sum, r) => sum + r.netto, 0);
+  const zahlOk = !!kennNetto && zahlDaten.length > 0 && !!zahlSumme
+    && Math.abs(zahlSumme.netto - kennNetto.wert) < 0.005
+    && Math.abs(zahlSummeNetto - kennNetto.wert) < 0.005
+    && Math.abs(parseDE(zahlSumme.zellen[2]) - parseDE(kennNetto.text)) < 0.005;
+  const chartOk = zahl.svg && zahl.balken >= 5;
+  const iOk = anfOk && zahlOk && chartOk && lBeispielOk && keineWarnung37;
+  console.log('(i) zerlegung:', iOk, '| anfalljahr:', anfOk, anfDaten.length, 'zeilen, summe', anfSumme && anfSumme.zellen[2],
+    '| kennzahl', kennNetto && kennNetto.text, '| zahlungsjahr:', zahlOk, zahlDaten.length, 'jahre, summe',
+    zahlSumme && zahlSumme.zellen[2], '| chart:', chartOk, zahl.balken, 'balken');
+  await p.evaluate(() => { document.getElementById('ansicht-ergebnis').scrollTop = 0; });
+  await bild('zahlungsjahr-hell.png');
+
+  const [dlProt] = await Promise.all([p.waitForEvent('download'), p.click('#protokoll-download')]);
+  const protName = dlProt.suggestedFilename();
+  const protText = fs.readFileSync(await dlProt.path(), 'utf8');
+  const exposureHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(testdaten, 'exposure.csv'))).digest('hex');
+  const jOk = /_n37_protokoll\.txt$/.test(protName) && protText.includes('SHA-256')
+    && protText.includes(exposureHash) && protText.includes('n = 37')
+    && protText.includes('Netto') && protText.includes('exposure.csv');
+  console.log('(j) protokoll:', jOk, '|', protName, '| sha:', protText.includes(exposureHash));
+  await dlProt.cancel().catch(() => {});
+
+  // (k): zweiter Lauf mit anderem n, beide im Verlauf wählen, Differenz B−A prüfen.
+  await p.locator('.tab[data-ziel="ansicht-einstellungen"]').click();
+  await p.fill('#n', '12');
+  await p.click('#los');
+  await warteLauf(12);
+  await p.locator('.tab[data-ziel="ansicht-verlauf"]').click();
+  await p.waitForFunction(() => document.querySelectorAll('#verlauf-body tr').length >= 2, null, { timeout: 5000 });
+  const histZwei = await p.evaluate(() => [...document.querySelectorAll('#verlauf-body tr')].slice(0, 2).map((tr) => ({
+    n: Number(tr.dataset.n), netto: Number(tr.dataset.netto) })));
+  await p.locator('#verlauf-body tr').nth(0).locator('input.verlauf-wahl').check();
+  await p.locator('#verlauf-body tr').nth(1).locator('input.verlauf-wahl').check();
+  await p.waitForFunction(() => !document.getElementById('vergleich').hidden
+    && document.querySelector('#vergleich-body tr[data-kennzahl="netto"]'), null, { timeout: 5000 });
+  const vergleich = await p.evaluate(() => {
+    const tr = document.querySelector('#vergleich-body tr[data-kennzahl="netto"]');
+    return { a: Number(tr.dataset.a), b: Number(tr.dataset.b), diff: Number(tr.dataset.diff),
+      diffText: tr.children[3].textContent.trim(), pctText: tr.children[4].textContent.trim(),
+      einstellungen: [...document.querySelectorAll('#vergleich-einstellungen tbody tr')]
+        .map((r) => r.textContent) };
+  });
+  const erwarteteDifferenz = histZwei[0].netto - histZwei[1].netto;
+  const kOk = histZwei.length === 2 && histZwei[0].n !== histZwei[1].n
+    && Math.abs(vergleich.diff - erwarteteDifferenz) < 0.005
+    && Math.abs(vergleich.b - vergleich.a - erwarteteDifferenz) < 0.005
+    && Math.abs(parseDE(vergleich.diffText) - erwarteteDifferenz) < 0.015
+    && vergleich.einstellungen.some((x) => /Realisationen n/.test(x));
+  console.log('(k) vergleich:', kOk, '| n:', histZwei.map((x) => x.n).join(','),
+    '| B−A:', vergleich.diffText, '| erwartet:', erwarteteDifferenz.toFixed(2), '| diff:', vergleich.einstellungen.length, 'Zeilen');
+  await p.selectOption('#thema', 'hell');
+  await p.evaluate(() => { document.getElementById('ansicht-verlauf').scrollTop = 0; });
+  await bild('vergleich-hell.png');
+
+  // (l): Fixture mit doppelter Zeile und negativer Zahlung; Fundstellen mit Zeilennummern.
+  await p.click('#beispiel');
+  await p.locator('#hochladen').setInputFiles(path.join(testdaten, 'schaeden_doppelt.csv'));
+  await p.waitForFunction(() => [...document.getElementById('schadendaten').options]
+    .some((o) => o.value === 'schaeden_doppelt.csv'), null, { timeout: 30000 });
+  await p.selectOption('#schadendaten', 'schaeden_doppelt.csv');
+  await p.locator('.tab[data-ziel="ansicht-daten"]').click();
+  await p.waitForFunction(() => {
+    const t = document.getElementById('dateien').textContent;
+    return /Doppelte/.test(t) && /Negative Cl_payment_cal/.test(t)
+      && /Zeilen 100, 2001/.test(t) && /Zeilen 50/.test(t);
+  }, null, { timeout: 30000 });
+  const datenL = await p.textContent('#dateien');
+  const plausiZeilen = await p.evaluate(() => [...document.querySelectorAll('#dateien .datei-pruefzeile.warn')]
+    .map((e) => e.textContent));
+  const statusL = await p.textContent('#status');
+  const lOk = lBeispielOk && /Doppelte/.test(datenL) && /Zeilen 100, 2001/.test(datenL)
+    && /Negative Cl_payment_cal/.test(datenL) && /Zeilen 50/.test(datenL)
+    && plausiZeilen.some((x) => /Doppelte.*Zeilen 100, 2001/.test(x))
+    && plausiZeilen.some((x) => /Negative Cl_payment_cal.*Zeilen 50/.test(x))
+    && /Warnung: Plausibilität/.test(statusL);
+  console.log('(l) plausi:', lOk, '| status:', statusL, '|', plausiZeilen.length, 'Warnzeilen');
+  await p.selectOption('#thema', 'hell');
+  await p.locator('#dateien .datei-pruefzeile.warn').first().scrollIntoViewIfNeeded();
+  await bild('plausi-hell.png');
+  await p.click('#beispiel');
+
+  // (m)+(n): Lauf n = 10, Grafik und vollständige Excel-Datei.
+  await p.locator('.tab[data-ziel="ansicht-einstellungen"]').click();
+  await p.fill('#n', '10');
+  await p.selectOption('#thema', 'hell');
+  await p.click('#los');
+  await warteLauf(10);
+
+  await p.locator('.tab[data-ziel="ansicht-plots"]').click();
+  await p.waitForFunction(() => {
+    const img = document.querySelector('#bilder img');
+    const note = document.getElementById('grafik-hinweis');
+    return (img && img.naturalWidth > 0) || (note && note.textContent.trim().length > 0);
+  }, null, { timeout: 60000 });
+  const grafik = await p.evaluate(() => {
+    const img = document.querySelector('#bilder img');
+    const note = document.getElementById('grafik-hinweis');
+    if (img && img.naturalWidth > 0) return { art: 'bild', w: img.naturalWidth, h: img.naturalHeight,
+      download: !document.getElementById('plots-aktionen').hidden };
+    if (note) return { art: 'hinweis', text: note.textContent.trim() };
+    return { art: 'keins' };
+  });
+  const nOk = (grafik.art === 'bild' && grafik.w > 0 && grafik.download)
+    || (grafik.art === 'hinweis' && /ggplot2|Abhängigkeit/.test(grafik.text));
+  console.log('(n) grafik:', nOk, '|', grafik.art, grafik.w || '', grafik.h || '', grafik.text || '');
+  await p.selectOption('#thema', 'hell');
+  await p.evaluate(() => { document.getElementById('ansicht-plots').scrollTop = 0; });
+  await bild('grafik-hell.png');
+
+  await p.locator('.tab[data-ziel="ansicht-ergebnis"]').click();
+  await p.waitForFunction(() => !document.getElementById('ergebnis-kennzahlen').hidden
+    && !document.getElementById('excel-vollstaendig').disabled, null, { timeout: 5000 });
+  const [dlX] = await Promise.all([
+    p.waitForEvent('download', { timeout: 180000 }),
+    p.click('#excel-vollstaendig')
+  ]);
+  const xlsxName = dlX.suggestedFilename();
+  const xlsxPfad = path.join(ausgabe, 'sicr_vollstaendig.xlsx');
+  await dlX.saveAs(xlsxPfad);
+  let sheetXml = '';
+  try {
+    const uz = spawnSync('unzip', ['-p', xlsxPfad, 'xl/workbook.xml'], { encoding: 'utf8' });
+    if (uz.status === 0) sheetXml = uz.stdout;
+  } catch {}
+  const sheetNames = [...sheetXml.matchAll(/<sheet[^>]*name="([^"]+)"/g)].map((m) => m[1]);
+  const mOk = /_sicr_vollstaendig\.xlsx$/.test(xlsxName) && fs.statSync(xlsxPfad).size > 0
+    && ['Kennzahlen', 'Anfalljahr', 'Zahlungsjahr', 'Protokoll'].every((n) => sheetNames.includes(n));
+  console.log('(m) excel vollstaendig:', mOk, '|', xlsxName, '| sheets:', sheetNames.join(', '));
+
   ok = fehler && syntax && balken && pille && /\nDONE\n$/.test(text) && cpp > 0 && aussen.length === 0 && 'sim_result.rds' in dateien
     && editor && !!laufzeit && f.meldungen > 0 && /^(\d+)\/\1$/.test(f.letzte || '')
     // live: die erste Meldung kam mindestens 0,5 s vor Laufende an (gemessen 1,4–1,7 s), nicht gesammelt am Ende.
     && f.erste_ms != null && f.ende_ms - f.erste_ms > 500
     && beispielGleich && rentenAus && customAktiv && wiederFrei && formOk && ergebnisSichtbar && umbrechenOk
-    && aOk && bOk && cOk && dOk && eOk && fOk && gOk && hOk;
+    && aOk && bOk && cOk && dOk && eOk && fOk && gOk && hOk
+    && iOk && jOk && kOk && lOk && mOk && nOk;
 } finally { await b.close(); r.kill(); }
 process.exit(ok ? 0 : 1);

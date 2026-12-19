@@ -212,6 +212,7 @@
     font-size: 12px; line-height: 1.45; }
   .kennzahlen th { text-align: left; font-weight: 400; }
   .kennzahlen thead th { color: var(--leise); font-size: 11px; }
+  .kennzahlen thead th.zahl { text-align: right; }
   .kennzahlen td.zahl { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .kennzahlen tr.netto th, .kennzahlen tr.netto td { font-weight: 700; border-bottom: 0; }
   .fehlerbox { background: var(--fehler-hg); border: 1px solid var(--fehler); color: var(--fehler);
@@ -227,6 +228,23 @@
   #bilder { display: flex; flex-direction: column; gap: 8px; }
   #bilder canvas { max-width: 100%; height: auto; border: 1px solid var(--rand); display: block; background: #fff; }
 
+  .datei-pruefzeile.warn { color: var(--meldung); }
+  .ansicht-wahl { display: inline-flex; margin: 6px 0 4px; border: 1px solid var(--rand); border-radius: 2px; overflow: hidden; }
+  .ansicht-knopf { border: 0; border-right: 1px solid var(--rand); border-radius: 0; height: 24px; font-size: 12px; background: var(--pane); }
+  .ansicht-knopf:last-child { border-right: 0; }
+  .ansicht-knopf.aktiv { background: var(--auswahl); color: var(--akzent); font-weight: 600; }
+  .zerlegungstabelle { max-width: 680px; }
+  .zerlegungstabelle th:first-child, .zerlegungstabelle td:first-child { text-align: left; }
+  .zerlegungstabelle tr.summe th, .zerlegungstabelle tr.summe td { font-weight: 700; border-top: 2px solid var(--rand); }
+  .balken-chart { margin: 4px 0 8px; overflow-x: auto; border: 1px solid var(--rand); background: var(--pane); }
+  .balken-chart svg { display: block; }
+  .vergleich h3 { font-size: 13px; margin: 12px 0 4px; }
+  .vergleichstabelle { max-width: 720px; }
+  .einstellungen-diff { margin-top: 8px; }
+  .plots-note { padding: 8px; font-size: 12px; color: var(--warn-text); background: var(--warn-bg);
+    border: 1px solid var(--warn-rand); border-radius: 2px; }
+  /* Ganze Grafik im Plots-Fenster sichtbar, ohne Scrollen (Fensterhöhe bei 1440x900). */
+  #bilder img { max-width: 100%; max-height: max(240px, calc(100vh - 560px)); width: auto; object-fit: contain; border: 1px solid var(--rand); display: block; background: #fff; }
   .statusleiste { flex: 0 0 22px; height: 22px; display: flex; align-items: center; justify-content: flex-end;
     padding: 0 8px; background: var(--chrome); border-top: 1px solid var(--rand); color: var(--leise);
     font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -353,6 +371,11 @@
               <input id="renten" type="checkbox" checked>
             </div>
             <p class="richtwert" id="richtwert">Richtwert: etwa 2,8 s bei 100 Realisationen</p>
+            <div class="gruppe-titel">Ausgabe</div>
+            <div class="einstellungen-grid">
+              <label for="grafik-reserve">Grafik: Reserve vs. Best Estimate</label>
+              <input id="grafik-reserve" type="checkbox" checked>
+            </div>
             <div class="gruppe-titel">Jahre</div>
             <div class="einstellungen-grid">
               <label for="anfall-von">Anfalljahr von</label>
@@ -397,11 +420,39 @@
           <div id="ergebnis-kennzahlen" hidden>
             <div class="ergebnis-aktionen">
               <button id="tabelle-kopieren" type="button">Tabelle kopieren</button>
+              <button id="protokoll-download" type="button">Protokoll</button>
+              <button id="excel-vollstaendig" type="button">Excel (vollständig)</button>
             </div>
-            <table class="kennzahlen">
-              <thead><tr><th>Kennzahl</th><th class="zahl">Wert</th></tr></thead>
-              <tbody id="kennzahlen-body"></tbody>
-            </table>
+            <div id="ansicht-gesamt">
+              <table class="kennzahlen">
+                <thead><tr><th>Kennzahl</th><th class="zahl">Wert</th></tr></thead>
+                <tbody id="kennzahlen-body"></tbody>
+              </table>
+            </div>
+            <div class="ansicht-wahl" id="ergebnis-wahl" role="group" aria-label="Ergebnisansicht">
+              <button class="ansicht-knopf aktiv" type="button" data-ansicht="gesamt" aria-pressed="true">Gesamt</button>
+              <button class="ansicht-knopf" type="button" data-ansicht="anfalljahr" aria-pressed="false">nach Anfalljahr</button>
+              <button class="ansicht-knopf" type="button" data-ansicht="zahlungsjahr" aria-pressed="false">nach Zahlungsjahr</button>
+            </div>
+            <div id="ansicht-anfalljahr" class="zerlegung" hidden>
+              <div class="ergebnis-aktionen">
+                <button id="anfalljahr-kopieren" type="button">Tabelle kopieren</button>
+              </div>
+              <table class="kennzahlen zerlegungstabelle">
+                <thead><tr><th>Anfalljahr</th><th class="zahl">Brutto</th><th class="zahl">Rückversicherung</th><th class="zahl">Netto</th></tr></thead>
+                <tbody id="anfalljahr-body"></tbody>
+              </table>
+            </div>
+            <div id="ansicht-zahlungsjahr" class="zerlegung" hidden>
+              <div class="ergebnis-aktionen">
+                <button id="zahlungsjahr-kopieren" type="button">Tabelle kopieren</button>
+              </div>
+              <div class="balken-chart" id="zahlungsjahr-chart"></div>
+              <table class="kennzahlen zerlegungstabelle">
+                <thead><tr><th>Zahlungsjahr</th><th class="zahl">Brutto</th><th class="zahl">Rückversicherung</th><th class="zahl">Netto</th></tr></thead>
+                <tbody id="zahlungsjahr-body"></tbody>
+              </table>
+            </div>
           </div>
           <div class="fehlerbox" id="ergebnis-fehler" hidden></div>
         </div>
@@ -421,13 +472,28 @@
             <button id="verlauf-leeren" type="button">Verlauf leeren</button>
           </div>
           <table class="dateitabelle verlaufstabelle">
-            <thead><tr><th>Zeit</th><th class="groesse">n</th><th class="groesse">Seed</th><th>Eingaben</th>
+            <thead><tr><th></th><th>Zeit</th><th class="groesse">n</th><th class="groesse">Seed</th><th>Eingaben</th>
               <th class="groesse">Brutto</th><th class="groesse">Netto</th><th class="groesse">Dauer</th></tr></thead>
             <tbody id="verlauf-body"></tbody>
           </table>
           <p class="leer" id="verlauf-leer">Noch kein Lauf.</p>
+          <div class="vergleich" id="vergleich" hidden>
+            <h3>Vergleichen</h3>
+            <div class="ergebnis-aktionen">
+              <button id="vergleich-kopieren" type="button">Tabelle kopieren</button>
+            </div>
+            <table class="kennzahlen vergleichstabelle">
+              <thead><tr><th>Kennzahl</th><th class="zahl">Lauf A</th><th class="zahl">Lauf B</th>
+                <th class="zahl">B − A</th><th class="zahl">B − A in %</th></tr></thead>
+              <tbody id="vergleich-body"></tbody>
+            </table>
+            <div class="einstellungen-diff" id="vergleich-einstellungen"></div>
+          </div>
         </div>
         <div class="pane-inhalt plots-inhalt" id="ansicht-plots" hidden>
+          <div class="datei-aktionen" id="plots-aktionen" hidden>
+            <button id="grafik-download" type="button">PNG herunterladen</button>
+          </div>
           <div id="bilder"></div>
         </div>
       </section>
@@ -462,6 +528,7 @@ const groesse = (b) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed
   : `${(b / 1048576).toFixed(1).replace('.', ',')} MB`;
 const auto = new URLSearchParams(location.search).has('auto');
 const HOME = '/home/web_user';
+const SEITEN_VERSION = '1.0';
 const beispiel = async () => (await fetch('beispiel.R')).text();
 // Für den Test: Ergebnisdateien als Base64 (nativ verglichen) und was der sicr()-Fortschrittsbalken empfing.
 window.__ergebnis = {};
@@ -633,6 +700,227 @@ const R_HELFER = String.raw`
   paste0('{"totals":[', paste(vapply(totals, num, ""), collapse = ","),
     '],"known":', num(known), ',"ibnr":', num(ibnr), '}')
 }
+
+.sicr_jstr <- function(x) {
+  if (length(x) != 1L || is.na(x)) return('""')
+  encodeString(as.character(x), quote = '"')
+}
+
+.sicr_jnum <- function(x) if (!is.finite(x)) "null" else sprintf("%.17g", x)
+
+.sicr_versionen <- function() {
+  ver <- function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "")
+  paste0('{"sicrcpp":', .sicr_jstr(ver("sicrcpp")), ',"r":', .sicr_jstr(R.version.string),
+    ',"webR":', .sicr_jstr(ver("webr")), '}')
+}
+
+.sicr_plausi <- function(path, objekt, first_orig_year, last_orig_year, indices_pfad = "") {
+  ergebnis <- tryCatch({
+    d <- .sicr_lese_datei(path)
+    msgs <- character(0)
+    fun <- switch(objekt,
+      claims_data_xmpl = function() claims_data_ok(d, last_orig_year),
+      indices_xmpl = function() indices_ok(d, first_orig_year, last_orig_year),
+      exposure_xmpl = function() exposure_ok(d, first_orig_year, last_orig_year),
+      reinsurance_xmpl = function() {
+        idx <- if (nzchar(indices_pfad) && file.exists(indices_pfad)) .sicr_lese_datei(indices_pfad)
+          else if (exists("indices", envir = globalenv(), inherits = TRUE))
+            get("indices", envir = globalenv(), inherits = TRUE)
+          else sicrcpp::indices_xmpl
+        reinsurance_ok(d, idx, first_orig_year, last_orig_year)
+      },
+      active_annuities_xmpl = function() active_annuities_ok(d, last_orig_year),
+      pool_of_annuities_xmpl = function() pool_of_annuities_ok(d),
+      mortality_xmpl = function() mortality_ok(d),
+      age_shift_xmpl = function() age_shift_ok(d),
+      function() TRUE)
+    aus <- capture.output({
+      val <- withCallingHandlers(fun(),
+        warning = function(w) { msgs <<- c(msgs, conditionMessage(w)); invokeRestart("muffleWarning") },
+        message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") })
+    })
+    findings <- c(aus, msgs)
+    findings <- findings[nzchar(trimws(findings))]
+    if (is.data.frame(d)) {
+      zeilen_num <- function(idx) paste(head(unique(idx), 5L), collapse = ", ")
+      if (objekt == "claims_data_xmpl") {
+        req <- c("Claim_id", "Origin_year", "Calendar_year", "Cl_payment_cal",
+          "Cl_reserve", "An_payment_cal", "An_reserve")
+        vorhanden <- intersect(req, names(d))
+        if (length(vorhanden)) {
+          na_rows <- which(!complete.cases(d[, vorhanden, drop = FALSE]))
+          if (length(na_rows)) findings <- c(findings,
+            paste0("NA in erforderlichen Spalten: Zeilen ", zeilen_num(na_rows)))
+        }
+        if (all(c("Claim_id", "Calendar_year") %in% names(d))) {
+          key <- d[, c("Claim_id", "Calendar_year")]
+          dup <- duplicated(key) | duplicated(key, fromLast = TRUE)
+          if (any(dup)) findings <- c(findings,
+            paste0("Doppelte (Claim_id, Calendar_year)-Paare: Zeilen ", zeilen_num(which(dup))))
+        }
+        if ("Cl_payment_cal" %in% names(d)) {
+          neg <- which(suppressWarnings(as.numeric(d$Cl_payment_cal)) < 0)
+          if (length(neg)) findings <- c(findings,
+            paste0("Negative Cl_payment_cal: Zeilen ", zeilen_num(neg)))
+        }
+        if ("Origin_year" %in% names(d)) {
+          oy <- suppressWarnings(as.numeric(d$Origin_year))
+          ausser <- which(is.finite(oy) & (oy < first_orig_year | oy > last_orig_year))
+          if (length(ausser)) findings <- c(findings,
+            paste0("Anfalljahre außerhalb ", first_orig_year, "–", last_orig_year,
+              ": Zeilen ", zeilen_num(ausser)))
+        }
+      }
+      if (objekt %in% c("indices_xmpl", "exposure_xmpl", "reinsurance_xmpl")) {
+        jahr_spalte <- if (objekt == "indices_xmpl") "Calendar_year" else "Origin_year"
+        if (jahr_spalte %in% names(d)) {
+          jahre <- suppressWarnings(as.integer(d[[jahr_spalte]]))
+          fehlend <- setdiff(seq.int(first_orig_year, last_orig_year), jahre[is.finite(jahre)])
+          if (length(fehlend)) findings <- c(findings,
+            paste0("Fehlende ", jahr_spalte, " im Bereich ", first_orig_year, "–",
+              last_orig_year, ": ", paste(head(fehlend, 10L), collapse = ", ")))
+        }
+      }
+    }
+    findings <- unique(findings)
+    list(ok = length(findings) == 0L, findings = findings)
+  }, error = function(e) list(ok = FALSE,
+    findings = paste0("Prüfung fehlgeschlagen: ", conditionMessage(e))))
+  paste0('{"ok":', if (isTRUE(ergebnis$ok)) "true" else "false",
+    ',"findings":[', paste(vapply(ergebnis$findings, .sicr_jstr, ""), collapse = ","), ']}')
+}
+
+.sicr_zerlegung_dfs <- function() {
+  if (!exists("sim_result", envir = globalenv(), inherits = FALSE)) return(NULL)
+  sr <- get("sim_result", envir = globalenv(), inherits = FALSE)
+  if (!is.array(sr) || length(dim(sr)) != 3L) return(NULL)
+  dn <- dimnames(sr)
+  if (is.null(dn) || length(dn) < 3L || is.null(dn[[3L]])) return(NULL)
+  layer <- c("Gross_sum", "Reinsurance_sum", "Claim_payments",
+    "Active_annuities_payments", "Future_annuities_payments", "Reinsurance_xl", "Reinsurance_quota_share")
+  if (!all(layer %in% dn[[3L]])) return(NULL)
+  nr <- dim(sr)[1L]; nc <- dim(sr)[2L]
+  mat <- function(k) {
+    m <- sr[, , k]
+    if (is.null(dim(m))) m <- matrix(m, nrow = nr, ncol = nc)
+    m
+  }
+  gross <- mat("Gross_sum"); re <- mat("Reinsurance_sum")
+  tot <- vapply(layer, function(k) sum(mat(k)), numeric(1))
+  lcl <- if (exists("large_claims_list", envir = globalenv(), inherits = FALSE))
+    get("large_claims_list", envir = globalenv(), inherits = FALSE) else NULL
+  known_rows <- if (is.data.frame(lcl)) nrow(lcl) else 0L
+  orig <- rep(NA_character_, nr)
+  if (known_rows > 0L && known_rows <= nr && "Origin_year" %in% names(lcl))
+    orig[seq_len(known_rows)] <- as.character(lcl$Origin_year)
+  # sicr() gibt für IBNR-Zeilen kein Anfalljahr zurück (R/sicr.R), daher eine Zeile "IBNR".
+  if (anyNA(orig)) orig[is.na(orig)] <- "IBNR"
+  labs <- unique(orig)
+  # Jahre aufsteigend, die IBNR-Zeile zuletzt.
+  nums <- suppressWarnings(as.numeric(labs))
+  labs <- c(labs[!is.na(nums)][order(nums[!is.na(nums)])], labs[is.na(nums)])
+  agg <- function(v) vapply(labs, function(l) sum(v[orig == l]), numeric(1))
+  ag <- agg(rowSums(gross)); ar <- agg(rowSums(re))
+  anf <- data.frame(Jahr = c(labs, "Summe"),
+    Brutto = c(ag, sum(ag)), RV = c(ar, sum(ar)),
+    Netto = c(ag - ar, sum(ag) - sum(ar)), stringsAsFactors = FALSE)
+  cg <- colSums(gross); cr <- colSums(re)
+  nz <- which(cg != 0 | cr != 0)
+  letzte <- if (length(nz)) max(nz) else 0L
+  idx <- if (letzte > 0L) seq_len(letzte) else integer(0)
+  jahre_alle <- if (!is.null(colnames(sr))) colnames(sr) else as.character(seq_len(nc))
+  if (is.null(jahre_alle)) jahre_alle <- as.character(seq_len(nc))
+  zahl <- data.frame(Jahr = c(jahre_alle[idx], "Summe"),
+    Brutto = c(cg[idx], sum(cg[idx])), RV = c(cr[idx], sum(cr[idx])),
+    Netto = c(cg[idx] - cr[idx], sum(cg[idx]) - sum(cr[idx])), stringsAsFactors = FALSE)
+  kenn <- data.frame(Kennzahl = c("Brutto gesamt", "Rückversicherung gesamt", "Schadenzahlungen",
+    "Laufende Renten", "Künftige Renten", "XL", "Quote"), Wert = unname(tot), stringsAsFactors = FALSE)
+  if (known_rows >= 1L && known_rows <= nr) {
+    known <- sum(gross[seq_len(known_rows), ])
+    ibnr_v <- if (nr > known_rows) sum(gross[(known_rows + 1L):nr, ]) else 0
+    kenn <- rbind(kenn, data.frame(Kennzahl = c("Bekannte Schäden", "IBNR"), Wert = c(known, ibnr_v)))
+  }
+  kenn <- rbind(kenn, data.frame(Kennzahl = "Netto",
+    Wert = tot[["Gross_sum"]] - tot[["Reinsurance_sum"]]))
+  schichten <- lapply(layer, function(k) {
+    m <- mat(k)
+    out <- matrix(0, nrow = length(labs), ncol = nc)
+    for (i in seq_along(labs)) {
+      sel <- which(orig == labs[i])
+      if (length(sel)) out[i, ] <- colSums(m[sel, , drop = FALSE])
+    }
+    colnames(out) <- jahre_alle
+    df <- data.frame(Anfalljahr = labs, out, check.names = FALSE)
+    names(df) <- c("Anfalljahr", jahre_alle)
+    df
+  })
+  names(schichten) <- layer
+  list(anfalljahr = anf, zahlungsjahr = zahl, kennzahlen = kenn, schichten = schichten)
+}
+
+.sicr_zerlegung <- function() {
+  dfs <- .sicr_zerlegung_dfs()
+  if (is.null(dfs)) return("null")
+  jdf <- function(d) paste0('{"labels":[', paste(vapply(as.character(d$Jahr), .sicr_jstr, ""), collapse = ","),
+    '],"brutto":[', paste(vapply(d$Brutto, .sicr_jnum, ""), collapse = ","),
+    '],"rv":[', paste(vapply(d$RV, .sicr_jnum, ""), collapse = ","),
+    '],"netto":[', paste(vapply(d$Netto, .sicr_jnum, ""), collapse = ","), ']}')
+  paste0('{"anfalljahr":', jdf(dfs$anfalljahr), ',"zahlungsjahr":', jdf(dfs$zahlungsjahr), '}')
+}
+
+.sicr_excel_vollstaendig <- function(protokoll_pfad = ".protokoll.txt") {
+  df <- .sicr_zerlegung_dfs()
+  if (is.null(df)) stop("Kein sim_result für die Excel-Datei.")
+  wb <- openxlsx2::wb_workbook()
+  wb <- openxlsx2::wb_add_worksheet(wb, "Kennzahlen")
+  wb <- openxlsx2::wb_add_data(wb, "Kennzahlen", df$kennzahlen, col_names = TRUE)
+  wb <- openxlsx2::wb_add_worksheet(wb, "Anfalljahr")
+  wb <- openxlsx2::wb_add_data(wb, "Anfalljahr", df$anfalljahr, col_names = TRUE)
+  wb <- openxlsx2::wb_add_worksheet(wb, "Zahlungsjahr")
+  wb <- openxlsx2::wb_add_data(wb, "Zahlungsjahr", df$zahlungsjahr, col_names = TRUE)
+  for (nm in names(df$schichten)) {
+    wb <- openxlsx2::wb_add_worksheet(wb, nm)
+    wb <- openxlsx2::wb_add_data(wb, nm, df$schichten[[nm]], col_names = TRUE)
+  }
+  zeilen <- if (file.exists(protokoll_pfad)) readLines(protokoll_pfad, warn = FALSE, encoding = "UTF-8") else character(0)
+  if (!length(zeilen)) zeilen <- ""
+  wb <- openxlsx2::wb_add_worksheet(wb, "Protokoll")
+  wb <- openxlsx2::wb_add_data(wb, "Protokoll", data.frame(Protokoll = zeilen), col_names = TRUE)
+  if (exists("sim_result", envir = globalenv(), inherits = FALSE) &&
+      exists("large_claims_list", envir = globalenv(), inherits = FALSE) &&
+      exists("extended_claims_data", envir = globalenv(), inherits = FALSE) &&
+      exists("history", envir = globalenv(), inherits = FALSE)) {
+    sr <- get("sim_result", envir = globalenv(), inherits = FALSE)
+    lcl <- get("large_claims_list", envir = globalenv(), inherits = FALSE)
+    ext <- get("extended_claims_data", envir = globalenv(), inherits = FALSE)
+    hist <- get("history", envir = globalenv(), inherits = FALSE)
+    g <- function(nm, fallback = NULL) if (exists(nm, envir = globalenv(), inherits = TRUE))
+      get(nm, envir = globalenv(), inherits = TRUE) else fallback
+    foy <- g("first_orig_year", min(lcl$Origin_year))
+    loy <- g("last_orig_year", max(lcl$Origin_year))
+    ind <- g("indices", sicrcpp::indices_xmpl)
+    rei <- g("reinsurance", sicrcpp::reinsurance_xmpl)
+    large <- tryCatch(sicrcpp::aggregate_large_claims_results(sim_result = sr,
+      large_claims_list = lcl, large_extended_claims_data = ext, history = hist,
+      reinsurance = rei, indices = ind, first_orig_year = foy, last_orig_year = loy),
+      error = function(e) NULL)
+    if (!is.null(large)) {
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE claims",
+        payments = large$large_claims_payments, reserved = large$large_claims_reserved)
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE annuities",
+        payments = large$large_known_annuities_payments, reserved = large$large_annuities_reserved)
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE future ann", payments = large$large_future_annuities_payments)
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE IBNR", payments = large$large_ibnr_payments)
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE ceded XL", payments = large$large_ceded_xl_payments)
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE ceded quota", payments = large$large_ceded_quota_payments)
+      wb <- tryCatch(sicrcpp::add_sicr_aggr_worksheet(wb, "LARGE gross total",
+        sheets_to_add = c("LARGE claims", "LARGE annuities", "LARGE future ann", "LARGE IBNR")),
+        error = function(e) wb)
+    }
+  }
+  openxlsx2::wb_save(wb, "ergebnis/sicr_vollstaendig.xlsx")
+  "OK"
+}
 `;
 
 // ---- Einstellungen -> Skript ----
@@ -740,7 +1028,7 @@ const markieren = (zeile) => {
   editor.scrollIntoView({ line: markiert, ch: 0 }, 80);
 };
 const EINSTELLUNGS_FELDER = [...EINGABEN.map((d) => d.id), 'n', 'seed', 'schwelle',
-  'rueckversicherung', 'renten', 'anfall-von', 'anfall-bis', 'pool-von', 'pool-bis'];
+  'rueckversicherung', 'renten', 'anfall-von', 'anfall-bis', 'pool-von', 'pool-bis', 'grafik-reserve'];
 const setzeCustom = (an, sichern = true) => {
   custom = !!an;
   if (custom) { if (sichern) localStorage.setItem('sicr-skript', skript()); }
@@ -808,6 +1096,7 @@ const setzeEinstellungenStandard = () => {
   $('schwelle').value = '400000';
   $('rueckversicherung').checked = true;
   $('renten').checked = true;
+  $('grafik-reserve').checked = true;
   $('anfall-von').value = '1989'; $('anfall-bis').value = '2023';
   $('pool-von').value = '2014'; $('pool-bis').value = '2023';
   zahlCache = { n: 100, seed: 12345, schwelle: 400000,
@@ -941,7 +1230,7 @@ const zeigeDateien = () => {
         if (p.fehler) {
           z.textContent = `${p.label}: Datei konnte nicht gelesen werden: ${p.fehler}`;
         } else if (p.ok) {
-          z.textContent = `${p.label}: OK`;
+          z.textContent = `${p.label}: Spalten OK`;
         } else {
           const teile = [];
           if (p.fehlend) teile.push('Fehlt: ' + p.fehlend);
@@ -961,6 +1250,21 @@ const zeigeDateien = () => {
           z.append(' · ', span, ' ', knopf);
         }
         td.append(z);
+        if (p.plausi) {
+          if (p.plausi.ok) {
+            const zp = document.createElement('div');
+            zp.className = 'datei-pruefzeile ok';
+            zp.textContent = `${p.label}: Plausibilität OK`;
+            td.append(zp);
+          } else {
+            for (const f of p.plausi.findings || ['Plausibilität: Auffälligkeiten']) {
+              const zp = document.createElement('div');
+              zp.className = 'datei-pruefzeile warn';
+              zp.textContent = `${p.label}: Plausibilität – ${f}`;
+              td.append(zp);
+            }
+          }
+        }
       }
       dtr.append(td); tbody.append(dtr);
     }
@@ -990,13 +1294,17 @@ const zeigeSpaltenpruefung = () => {
 };
 let pruefToken = 0;
 const aktualisiereSpaltenWarnung = () => {
-  const fehlend = [];
+  const fehlend = [], plausi = [];
   for (const info of dateien.values()) {
     for (const p of (info.pruefungen || [])) {
       if (!p.ok && !p.fehler && p.fehlend) fehlend.push(p.label);
+      if (p.plausi && !p.plausi.ok) plausi.push(p.label);
     }
   }
-  const neu = fehlend.length ? `Warnung: Fehlende Spalten bei ${fehlend.join(', ')}` : '';
+  const teile = [];
+  if (fehlend.length) teile.push(`Warnung: Fehlende Spalten bei ${fehlend.join(', ')}`);
+  if (plausi.length) teile.push('Warnung: Plausibilität');
+  const neu = teile.join(' · ');
   const vorher = statusWarnung;
   statusWarnung = neu;
   if (neu !== vorher) {
@@ -1018,6 +1326,9 @@ const pruefeEingaben = async () => {
     if (name && dateien.has(name)) auftraege.push({ def, name });
   }
   if (auftraege.length && webR) {
+    const e = leseEinstellungen();
+    const idxName = $('indizes').value;
+    const indicesPfad = idxName && dateien.has(idxName) ? 'daten/' + idxName : '';
     for (const { def, name } of auftraege) {
       let p;
       try {
@@ -1031,6 +1342,16 @@ const pruefeEingaben = async () => {
         if (token !== pruefToken) return;
         p = { defKey: def.key, label: def.label, objekt: def.objekt, ok: false,
           fehlend: '', extra: '', von: '', bis: '', fehler: String(e) };
+      }
+      try {
+        const rohP = await webR.evalRString('.sicr_plausi(f, o, a, b, ip)',
+          { env: { f: 'daten/' + name, o: def.objekt, a: e.anfallVon, b: e.anfallBis, ip: indicesPfad },
+            captureStreams: false });
+        if (token !== pruefToken) return;
+        p.plausi = JSON.parse(rohP);
+      } catch (err) {
+        if (token !== pruefToken) return;
+        p.plausi = { ok: false, findings: ['Prüfung fehlgeschlagen: ' + String(err)] };
       }
       const info = dateien.get(name);
       if (info) { info.pruefungen ??= []; info.pruefungen.push(p); }
@@ -1354,49 +1675,232 @@ const KENNZAHLEN = [
   ['xl', 'XL', 5],
   ['quote', 'Quote', 6]
 ];
+let letzteKennzahlenListe = [];
+let letzteZerlegung = null;
+let letzterLauf = null;
+const kennzahlenListe = (daten) => {
+  const liste = KENNZAHLEN.map(([key, label, i]) => ({ key, label, wert: daten.totals[i] }));
+  if (Number.isFinite(daten.known) && Number.isFinite(daten.ibnr)) {
+    liste.push({ key: 'bekannt', label: 'Bekannte Schäden', wert: daten.known });
+    liste.push({ key: 'ibnr', label: 'IBNR', wert: daten.ibnr });
+  }
+  liste.push({ key: 'netto', label: 'Netto', wert: daten.totals[0] - daten.totals[1] });
+  return liste;
+};
 const zeigeLeerErgebnis = (text) => {
   $('ergebnis-fehler').hidden = true;
   $('ergebnis-kennzahlen').hidden = true;
   $('ergebnis-leer').textContent = text; $('ergebnis-leer').hidden = false;
 };
+const setzeErgebnisAnsicht = (name) => {
+  for (const b of document.querySelectorAll('#ergebnis-wahl .ansicht-knopf')) {
+    const aktiv = b.dataset.ansicht === name;
+    b.classList.toggle('aktiv', aktiv); b.setAttribute('aria-pressed', String(aktiv));
+  }
+  $('ansicht-gesamt').hidden = name !== 'gesamt';
+  $('ansicht-anfalljahr').hidden = name !== 'anfalljahr';
+  $('ansicht-zahlungsjahr').hidden = name !== 'zahlungsjahr';
+};
+const zeichneZahlungsChart = (d) => {
+  const box = $('zahlungsjahr-chart'); box.textContent = '';
+  if (!d || !Array.isArray(d.labels)) return;
+  const n = d.labels.length - (d.labels[d.labels.length - 1] === 'Summe' ? 1 : 0);
+  if (n < 1) return;
+  const labels = d.labels.slice(0, n), werte = d.netto.slice(0, n);
+  const gap = n > 30 ? 2 : 4, padL = 44, padR = 8, padT = 10, padB = 26, h = 150;
+  // Breite so wählen, dass übliche 75 Jahre ohne Scrollen in die rechte Spalte passen.
+  const b = Math.max(2, Math.min(14, Math.floor((660 - padL - padR + gap) / n) - gap));
+  const w = Math.max(320, padL + padR + n * (b + gap));
+  const min = Math.min(0, ...werte), max = Math.max(0, ...werte), span = (max - min) || 1;
+  const y = (v) => padT + (max - v) / span * (h - padT - padB);
+  const nullY = y(0), ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', w); svg.setAttribute('height', h);
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Netto nach Zahlungsjahr');
+  const linie = document.createElementNS(ns, 'line');
+  linie.setAttribute('x1', padL); linie.setAttribute('x2', w - padR);
+  linie.setAttribute('y1', nullY); linie.setAttribute('y2', nullY);
+  linie.setAttribute('stroke', '#8b949e'); linie.setAttribute('stroke-width', '1');
+  svg.append(linie);
+  for (let i = 0; i < n; i++) {
+    const v = werte[i], yi = y(v);
+    const top = Math.min(yi, nullY), hoehe = Math.max(Math.abs(yi - nullY), v === 0 ? 0 : 1);
+    const r = document.createElementNS(ns, 'rect');
+    r.setAttribute('class', 'netto-balken');
+    r.setAttribute('x', padL + i * (b + gap)); r.setAttribute('y', top);
+    r.setAttribute('width', b); r.setAttribute('height', hoehe);
+    r.setAttribute('fill', v < 0 ? '#cf222e' : '#0969da');
+    const t = document.createElementNS(ns, 'title');
+    t.textContent = `${labels[i]}: ${fmt2(v)}`;
+    r.append(t); svg.append(r);
+  }
+  const step = Math.max(1, Math.ceil(n / 8));
+  for (let i = 0; i < n; i++) {
+    if (i % step !== 0 && i !== n - 1) continue;
+    const tx = document.createElementNS(ns, 'text');
+    tx.setAttribute('x', padL + i * (b + gap) + b / 2);
+    tx.setAttribute('y', h - 8); tx.setAttribute('text-anchor', 'middle');
+    tx.setAttribute('font-size', '9'); tx.setAttribute('fill', '#6b7280');
+    tx.textContent = labels[i]; svg.append(tx);
+  }
+  box.append(svg);
+};
+const zeigeZerlegung = (z) => {
+  letzteZerlegung = z;
+  for (const [key, bodyId] of [['anfalljahr', 'anfalljahr-body'], ['zahlungsjahr', 'zahlungsjahr-body']]) {
+    const tbody = $(bodyId); tbody.textContent = '';
+    const d = z && z[key];
+    if (!d) continue;
+    for (let i = 0; i < d.labels.length; i++) {
+      const label = d.labels[i], summe = label === 'Summe';
+      const tr = document.createElement('tr');
+      if (summe) tr.className = 'summe';
+      tr.dataset.label = label;
+      tr.dataset.brutto = String(d.brutto[i]); tr.dataset.rv = String(d.rv[i]); tr.dataset.netto = String(d.netto[i]);
+      const th = document.createElement('th'); th.scope = 'row'; th.textContent = label;
+      const td1 = document.createElement('td'); td1.className = 'zahl'; td1.textContent = fmt2(d.brutto[i]);
+      const td2 = document.createElement('td'); td2.className = 'zahl'; td2.textContent = fmt2(d.rv[i]);
+      const td3 = document.createElement('td'); td3.className = 'zahl'; td3.textContent = fmt2(d.netto[i]);
+      tr.append(th, td1, td2, td3); tbody.append(tr);
+    }
+  }
+  zeichneZahlungsChart(z && z.zahlungsjahr);
+  setzeErgebnisAnsicht('gesamt');
+};
 const zeigeKennzahlen = (daten) => {
   const tbody = $('kennzahlen-body'); tbody.textContent = '';
+  const liste = kennzahlenListe(daten);
+  letzteKennzahlenListe = liste;
   const zeile = (key, label, wert, fett = false) => {
-    const tr = document.createElement('tr'); tr.dataset.kennzahl = key;
+    const tr = document.createElement('tr'); tr.dataset.kennzahl = key; tr.dataset.wert = String(wert);
     if (fett) tr.className = 'netto';
     const th = document.createElement('th'); th.scope = 'row'; th.textContent = label;
     const td = document.createElement('td'); td.className = 'zahl'; td.textContent = fmt2(wert);
     tr.append(th, td); tbody.append(tr);
   };
-  for (const [key, label, i] of KENNZAHLEN) zeile(key, label, daten.totals[i]);
-  if (Number.isFinite(daten.known) && Number.isFinite(daten.ibnr)) {
-    zeile('bekannt', 'Bekannte Schäden', daten.known);
-    zeile('ibnr', 'IBNR', daten.ibnr);
-  }
-  zeile('netto', 'Netto', daten.totals[0] - daten.totals[1], true);
+  for (const k of liste) zeile(k.key, k.label, k.wert, k.key === 'netto');
   $('ergebnis-fehler').hidden = true; $('ergebnis-leer').hidden = true; $('ergebnis-kennzahlen').hidden = false;
+  return liste;
 };
 const zeigeKeineKennzahlen = () => zeigeLeerErgebnis('Keine Kennzahlen: das Skript hat kein sim_result angelegt.');
 const zeigeFehlerErgebnis = (text) => {
   $('ergebnis-kennzahlen').hidden = true; $('ergebnis-leer').hidden = true;
   const box = $('ergebnis-fehler'); box.textContent = text; box.hidden = false;
 };
+document.querySelectorAll('#ergebnis-wahl .ansicht-knopf').forEach((b) => {
+  b.addEventListener('click', () => setzeErgebnisAnsicht(b.dataset.ansicht));
+});
 
-// ---- Verlauf: letzte Läufe im Browser, neueste zuerst ----
+// ---- Verlauf: letzte Läufe im Browser, neueste zuerst; zwei wählbar für den Vergleich ----
 const VERLAUF_KEY = 'sicr-verlauf';
 let verlauf = [];
 try {
   const roh = JSON.parse(localStorage.getItem(VERLAUF_KEY) || '[]');
   if (Array.isArray(roh)) verlauf = roh;
 } catch {}
+let verlaufAuswahl = new Set();
 const speichereVerlauf = () => {
   try { localStorage.setItem(VERLAUF_KEY, JSON.stringify(verlauf.slice(0, 50))); } catch {}
 };
+const eintragKennzahlen = (e) => {
+  if (Array.isArray(e.kennzahlen) && e.kennzahlen.length) return e.kennzahlen;
+  const arr = [];
+  if (Number.isFinite(Number(e.brutto))) arr.push({ key: 'brutto', label: 'Brutto gesamt', wert: Number(e.brutto) });
+  if (Number.isFinite(Number(e.netto))) arr.push({ key: 'netto', label: 'Netto', wert: Number(e.netto) });
+  return arr;
+};
+const eintragEinstellungen = (e) => (e.einstellungen && typeof e.einstellungen === 'object')
+  ? e.einstellungen : { n: e.n, seed: e.seed };
+const einstellungenDiffZeilen = (a, b) => {
+  const ea = eintragEinstellungen(a), eb = eintragEinstellungen(b);
+  const defs = [
+    ['n', 'Realisationen n'], ['seed', 'Seed'], ['schwelle', 'Großschadengrenze'],
+    ['anfallVon', 'Anfalljahr von'], ['anfallBis', 'Anfalljahr bis'],
+    ['poolVon', 'Jahre für Pools von'], ['poolBis', 'Jahre für Pools bis'],
+    ['rueckversicherung', 'Rückversicherung verwenden'], ['renten', 'Renten verwenden']
+  ];
+  const wertText = (key, v) => {
+    if (v == null) return '–';
+    if (key === 'rueckversicherung' || key === 'renten') return v ? 'ja' : 'nein';
+    return String(v);
+  };
+  const zeilen = [];
+  for (const [key, label] of defs) {
+    if (ea[key] !== eb[key]) zeilen.push([label, wertText(key, ea[key]), wertText(key, eb[key])]);
+  }
+  if (ea.grafik !== undefined && eb.grafik !== undefined && ea.grafik !== eb.grafik)
+    zeilen.push(['Grafik: Reserve vs. Best Estimate', ea.grafik ? 'ja' : 'nein', eb.grafik ? 'ja' : 'nein']);
+  const ia = ea.eingaben || {}, ib = eb.eingaben || {};
+  for (const def of EINGABEN) {
+    const va = ia[def.key] || 'Beispieldaten', vb = ib[def.key] || 'Beispieldaten';
+    if (va !== vb) zeilen.push([def.label, va, vb]);
+  }
+  return zeilen;
+};
+const aktualisiereVergleich = () => {
+  const box = $('vergleich'), tbody = $('vergleich-body'), ebox = $('vergleich-einstellungen');
+  tbody.textContent = ''; ebox.textContent = '';
+  const gewaehlt = [...verlaufAuswahl].filter((i) => i >= 0 && i < verlauf.length).map((i) => verlauf[i]);
+  if (gewaehlt.length !== 2) { box.hidden = true; return; }
+  const [a, b] = gewaehlt.sort((x, y) => String(x.zeit).localeCompare(String(y.zeit)));
+  const ka = eintragKennzahlen(a), kb = eintragKennzahlen(b);
+  const labels = [], keys = new Map();
+  for (const x of [...ka, ...kb]) {
+    if (!labels.includes(x.label)) labels.push(x.label);
+    if (!keys.has(x.label)) keys.set(x.label, x.key);
+  }
+  for (const label of labels) {
+    const da = ka.find((x) => x.label === label), db = kb.find((x) => x.label === label);
+    const va = da ? da.wert : NaN, vb = db ? db.wert : NaN;
+    const tr = document.createElement('tr'); tr.dataset.kennzahl = keys.get(label) || label;
+    tr.dataset.a = String(va); tr.dataset.b = String(vb);
+    if (label === 'Netto') tr.className = 'netto';
+    const th = document.createElement('th'); th.scope = 'row'; th.textContent = label;
+    const tdA = document.createElement('td'); tdA.className = 'zahl'; tdA.textContent = Number.isFinite(va) ? fmt2(va) : '–';
+    const tdB = document.createElement('td'); tdB.className = 'zahl'; tdB.textContent = Number.isFinite(vb) ? fmt2(vb) : '–';
+    const diff = Number.isFinite(va) && Number.isFinite(vb) ? vb - va : NaN;
+    const pct = Number.isFinite(diff) && va !== 0 ? diff / va * 100 : NaN;
+    tr.dataset.diff = String(diff);
+    const tdD = document.createElement('td'); tdD.className = 'zahl'; tdD.textContent = Number.isFinite(diff) ? fmt2(diff) : '–';
+    const tdP = document.createElement('td'); tdP.className = 'zahl';
+    tdP.textContent = Number.isFinite(pct) ? `${fmt2(pct)} %` : '–';
+    tr.append(th, tdA, tdB, tdD, tdP); tbody.append(tr);
+  }
+  const diffs = einstellungenDiffZeilen(a, b);
+  if (diffs.length) {
+    const titel = document.createElement('p'); titel.className = 'hinweis';
+    titel.textContent = 'Abweichende Einstellungen';
+    const table = document.createElement('table'); table.className = 'dateitabelle';
+    const thead = document.createElement('thead');
+    const htr = document.createElement('tr');
+    for (const t of ['Einstellung', 'Lauf A', 'Lauf B']) {
+      const th = document.createElement('th'); th.textContent = t; htr.append(th);
+    }
+    thead.append(htr); table.append(thead);
+    const tb = document.createElement('tbody');
+    for (const [label, va, vb] of diffs) {
+      const tr = document.createElement('tr');
+      for (const t of [label, va, vb]) { const td = document.createElement('td'); td.textContent = t; tr.append(td); }
+      tb.append(tr);
+    }
+    table.append(tb); ebox.append(titel, table);
+  }
+  box.hidden = false;
+};
 const zeigeVerlauf = () => {
   const tbody = $('verlauf-body'); tbody.textContent = '';
-  for (const e of verlauf.slice(0, 50)) {
+  verlauf.slice(0, 50).forEach((e, i) => {
     const tr = document.createElement('tr');
-    tr.dataset.n = String(e.n); tr.dataset.netto = String(e.netto);
+    tr.dataset.n = String(e.n); tr.dataset.netto = String(e.netto); tr.dataset.zeit = String(e.zeit || '');
+    const tdW = document.createElement('td'); tdW.style.width = '24px';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'verlauf-wahl';
+    cb.title = 'Für Vergleich auswählen'; cb.checked = verlaufAuswahl.has(i);
+    cb.addEventListener('change', () => {
+      if (cb.checked) verlaufAuswahl.add(i); else verlaufAuswahl.delete(i);
+      aktualisiereVergleich();
+    });
+    tdW.append(cb);
     const tdZeit = document.createElement('td');
     tdZeit.textContent = new Date(e.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'medium' });
     const tdN = document.createElement('td'); tdN.className = 'groesse'; tdN.textContent = Number(e.n).toLocaleString('de-DE');
@@ -1405,13 +1909,15 @@ const zeigeVerlauf = () => {
     const tdB = document.createElement('td'); tdB.className = 'groesse'; tdB.textContent = fmt2(e.brutto);
     const tdNetto = document.createElement('td'); tdNetto.className = 'groesse'; tdNetto.textContent = fmt2(e.netto);
     const tdD = document.createElement('td'); tdD.className = 'groesse'; tdD.textContent = dauerText(e.dauer_ms);
-    tr.append(tdZeit, tdN, tdSeed, tdEin, tdB, tdNetto, tdD); tbody.append(tr);
-  }
+    tr.append(tdW, tdZeit, tdN, tdSeed, tdEin, tdB, tdNetto, tdD); tbody.append(tr);
+  });
   $('verlauf-leer').hidden = verlauf.length > 0;
+  aktualisiereVergleich();
 };
 const verlaufHinzufuegen = (eintrag) => {
   verlauf.unshift(eintrag);
   if (verlauf.length > 50) verlauf.length = 50;
+  verlaufAuswahl.clear();
   speichereVerlauf();
   zeigeVerlauf();
 };
@@ -1420,27 +1926,51 @@ const eingabenText = () => {
   return teile.length ? teile.join(', ') : 'Beispiel';
 };
 zeigeVerlauf();
-$('verlauf-leeren').onclick = () => { verlauf = []; speichereVerlauf(); zeigeVerlauf(); };
+$('verlauf-leeren').onclick = () => { verlauf = []; verlaufAuswahl.clear(); speichereVerlauf(); zeigeVerlauf(); };
 
-$('tabelle-kopieren').onclick = async () => {
-  const zeilen = ['Kennzahl\tWert'];
-  for (const tr of document.querySelectorAll('#kennzahlen-body tr')) {
-    const a = tr.querySelector('th') ? tr.querySelector('th').textContent : '';
-    const b = tr.querySelector('td') ? tr.querySelector('td').textContent : '';
-    zeilen.push(`${a}\t${b}`);
-  }
-  const text = zeilen.join('\n');
+const kopiereText = async (text, b) => {
   try {
     await navigator.clipboard.writeText(text);
   } catch (e) {
     const ta = document.createElement('textarea'); ta.value = text;
     document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
   }
-  const b = $('tabelle-kopieren');
   b.dataset.original ??= b.textContent;
   b.textContent = 'Kopiert';
   clearTimeout(b._timer);
   b._timer = setTimeout(() => { b.textContent = b.dataset.original; }, 1500);
+};
+const tabellenText = (kopf, bodyId, fettKlasse = '') => {
+  const zeilen = [kopf];
+  for (const tr of document.querySelectorAll(`#${bodyId} tr`)) {
+    if (fettKlasse && !tr.classList.contains(fettKlasse)) continue;
+    const teile = [...tr.children].map((c) => c.textContent);
+    zeilen.push(teile.join('\t'));
+  }
+  return zeilen.join('\n');
+};
+$('tabelle-kopieren').onclick = async () => {
+  await kopiereText(tabellenText('Kennzahl\tWert', 'kennzahlen-body'), $('tabelle-kopieren'));
+};
+$('anfalljahr-kopieren').onclick = async () => {
+  await kopiereText(tabellenText('Anfalljahr\tBrutto\tRückversicherung\tNetto', 'anfalljahr-body'),
+    $('anfalljahr-kopieren'));
+};
+$('zahlungsjahr-kopieren').onclick = async () => {
+  await kopiereText(tabellenText('Zahlungsjahr\tBrutto\tRückversicherung\tNetto', 'zahlungsjahr-body'),
+    $('zahlungsjahr-kopieren'));
+};
+$('vergleich-kopieren').onclick = async () => {
+  const zeilen = [tabellenText('Kennzahl\tLauf A\tLauf B\tB − A\tB − A in %', 'vergleich-body')];
+  const diffTabelle = $('vergleich-einstellungen').querySelector('table');
+  if (diffTabelle) {
+    zeilen.push('');
+    zeilen.push('Einstellung\tLauf A\tLauf B');
+    for (const tr of diffTabelle.querySelectorAll('tbody tr')) {
+      zeilen.push([...tr.children].map((c) => c.textContent).join('\t'));
+    }
+  }
+  await kopiereText(zeilen.join('\n'), $('vergleich-kopieren'));
 };
 
 const ergebnisDateien = [];
@@ -1455,6 +1985,163 @@ const herunterladen = (d) => {
   a.href = d.url || URL.createObjectURL(new Blob([d.inhalt]));
   document.body.append(a); a.click(); a.remove();
 };
+const sha256Hex = async (bytes) => {
+  const buf = bytes.buffer ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes;
+  const h = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
+};
+const dateiMetadaten = async () => {
+  const liste = [];
+  for (const [name, info] of [...dateien].sort((a, b) => a[0].localeCompare(b[0]))) {
+    let hash = '';
+    if (info.bytes) { try { hash = await sha256Hex(info.bytes); } catch {} }
+    liste.push({ name, groesse: info.groesse ?? info.bytes?.byteLength ?? 0, sha256: hash });
+  }
+  return liste;
+};
+const leseLaufEinstellungen = (code, benutztesN, benutzterSeed) => {
+  const e = leseEinstellungen();
+  const zahl = (re, fallback) => { const m = code.match(re); return m ? Number(m[1]) : fallback; };
+  const schwelle = zahl(/\bthreshold\s*=\s*([0-9.]+)/, e.schwelle);
+  const anfallVon = zahl(/\bfirst_orig_year\s*<-\s*(\d+)/, e.anfallVon);
+  const anfallBis = zahl(/\blast_orig_year\s*<-\s*(\d+)/, e.anfallBis);
+  let poolVon = e.poolVon, poolBis = e.poolBis;
+  const mp = code.match(/\byears_for_pools\s*=\s*(\d+):(\d+)/);
+  if (mp) { poolVon = Number(mp[1]); poolBis = Number(mp[2]); }
+  const eingaben = {};
+  for (const def of EINGABEN) {
+    let name = e.eingaben[def.key] && e.eingaben[def.key].name ? e.eingaben[def.key].name : null;
+    if (!name) {
+      const m = code.match(new RegExp('\\b' + def.key + '\\s*<-\\s*[^\\n]*"daten/([^"]+)"'));
+      if (m) name = m[1];
+    }
+    eingaben[def.key] = name || 'Beispieldaten';
+  }
+  return { n: benutztesN, seed: benutzterSeed, schwelle, anfallVon, anfallBis, poolVon, poolBis,
+    rueckversicherung: e.rueckversicherung, renten: e.renten, grafik: $('grafik-reserve').checked, eingaben };
+};
+const plausiListe = () => {
+  const liste = [];
+  for (const def of EINGABEN) {
+    const name = $(def.id).value;
+    if (!name) { liste.push({ label: def.label, name: 'Beispieldaten', ok: true, findings: [], beispiel: true }); continue; }
+    const info = dateien.get(name);
+    const p = info && info.pruefungen ? info.pruefungen.find((x) => x.defKey === def.key) : null;
+    const pl = p && p.plausi ? p.plausi : { ok: true, findings: [] };
+    liste.push({ label: def.label, name, ok: !!pl.ok, findings: pl.findings || [] });
+  }
+  return liste;
+};
+const protokollText = (meta) => {
+  const z = new Date(meta.zeit);
+  const lines = [];
+  lines.push('sicrcpp Protokoll');
+  lines.push('Zeit (UTC): ' + z.toISOString());
+  lines.push('Zeit (lokal): ' + z.toLocaleString('de-DE'));
+  lines.push('Seite: sicrcpp offline ' + (meta.seitenVersion || SEITEN_VERSION));
+  lines.push('sicrcpp: ' + ((meta.versionen && meta.versionen.sicrcpp) || 'unbekannt'));
+  lines.push('R: ' + ((meta.versionen && meta.versionen.r) || 'unbekannt'));
+  lines.push('webR: ' + ((meta.versionen && meta.versionen.webR) || 'nicht verfügbar'));
+  lines.push('');
+  lines.push(`n = ${meta.n}`);
+  lines.push(`seed = ${meta.seed}`);
+  lines.push(`Schwelle = ${meta.schwelle}`);
+  const es = meta.einstellungen || {};
+  lines.push(`Anfalljahre = ${es.anfallVon}–${es.anfallBis}`);
+  lines.push(`Pooljahre = ${es.poolVon}–${es.poolBis}`);
+  lines.push(`Rückversicherung = ${es.rueckversicherung ? 'ja' : 'nein'}`);
+  lines.push(`Renten = ${es.renten ? 'ja' : 'nein'}`);
+  lines.push('');
+  lines.push('Eingaben:');
+  for (const def of EINGABEN) lines.push(`${def.label}: ${(es.eingaben && es.eingaben[def.key]) || 'Beispieldaten'}`);
+  lines.push('');
+  lines.push('Dateien:');
+  if (!meta.dateien || !meta.dateien.length) lines.push('keine');
+  else for (const d of meta.dateien) lines.push(`${d.name} | ${d.groesse} Bytes | SHA-256: ${d.sha256 || 'nicht verfügbar'}`);
+  lines.push('');
+  lines.push('Plausibilität:');
+  for (const p of meta.plausibilitaet || []) {
+    if (p.beispiel || p.name === 'Beispieldaten') lines.push(`${p.label}: Beispieldaten`);
+    else if (p.ok) lines.push(`${p.label} (${p.name}): OK`);
+    else {
+      lines.push(`${p.label} (${p.name}): ${p.findings.length} Auffälligkeit(en)`);
+      for (const f of p.findings) lines.push(`  - ${f}`);
+    }
+  }
+  lines.push('');
+  lines.push('Kennzahlen:');
+  for (const k of meta.kennzahlen || []) lines.push(`${k.label}\t${fmt2(k.wert)}`);
+  lines.push('');
+  lines.push('Skript:');
+  lines.push(meta.skript || '');
+  return lines.join('\n') + '\n';
+};
+$('protokoll-download').onclick = () => {
+  if (!letzterLauf) return;
+  herunterladen({ name: 'protokoll.txt', inhalt: protokollText(letzterLauf) });
+};
+$('excel-vollstaendig').onclick = async () => {
+  const btn = $('excel-vollstaendig');
+  if (btn.disabled || !webR || !letzterLauf) return;
+  btn.disabled = true;
+  try {
+    const prot = protokollText(letzterLauf);
+    await webR.FS.writeFile(`${HOME}/.protokoll.txt`, new TextEncoder().encode(prot));
+    await webR.evalRString('.sicr_excel_vollstaendig(".protokoll.txt")', { captureStreams: false });
+    const bytes = await webR.FS.readFile(`${HOME}/ergebnis/sicr_vollstaendig.xlsx`);
+    herunterladen({ name: 'sicr_vollstaendig.xlsx', inhalt: bytes });
+  } catch (e) {
+    log('Excel (vollständig) fehlgeschlagen: ' + e, 'fehler');
+    status('Excel (vollständig) fehlgeschlagen', 'fehler');
+  } finally { btn.disabled = false; }
+};
+let letzteGrafikUrl = null;
+async function zeigeGrafik() {
+  $('plots-aktionen').hidden = true;
+  if (!$('grafik-reserve').checked) return;
+  let bereit = false;
+  try {
+    bereit = (await webR.evalRString(
+      'if (exists("large_claims_list", envir = globalenv(), inherits = FALSE) && exists("sim_result", envir = globalenv(), inherits = FALSE)) "1" else "0"',
+      { captureStreams: false })) === '1';
+  } catch { bereit = false; }
+  if (!bereit) return;
+  let shelter = null;
+  try {
+    shelter = await new webR.Shelter();
+    const res = await shelter.captureR(
+      'print(plot_reserve_vs_be(large_claims_list = large_claims_list, sim_result = sim_result))',
+      { captureStreams: false, captureConditions: false, captureGraphics: { width: 900, height: 600 } });
+    if (!res.images || !res.images.length) {
+      const note = document.createElement('div'); note.className = 'plots-note'; note.id = 'grafik-hinweis';
+      note.textContent = 'Grafik „Reserve vs. Best Estimate“ konnte nicht erzeugt werden (keine Bilddaten).';
+      $('bilder').append(note); return;
+    }
+    for (const img of res.images) {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      const blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+      if (!blob) continue;
+      const url = URL.createObjectURL(blob);
+      if (letzteGrafikUrl) URL.revokeObjectURL(letzteGrafikUrl);
+      letzteGrafikUrl = url;
+      const el = document.createElement('img'); el.src = url; el.id = 'grafik-bild';
+      el.alt = 'Reserve vs. Best Estimate';
+      $('bilder').append(el);
+      $('grafik-download').onclick = () => herunterladen({ name: 'grafik_reserve_vs_best_estimate.png', inhalt: blob });
+      $('plots-aktionen').hidden = false;
+    }
+  } catch (e) {
+    const msg = String(e && e.message ? e.message : e);
+    const fehlt = /there is no package called|could not find function|package .*not|ggplot2/i.test(msg);
+    const note = document.createElement('div'); note.className = 'plots-note'; note.id = 'grafik-hinweis';
+    note.textContent = fehlt
+      ? 'Grafik „Reserve vs. Best Estimate“ nicht verfügbar: ggplot2 oder eine Abhängigkeit fehlt in dieser Offline-Fassung. (' + msg.split('\n')[0] + ')'
+      : 'Grafik „Reserve vs. Best Estimate“ konnte nicht gezeichnet werden: ' + msg.split('\n')[0];
+    $('bilder').append(note);
+    $('plots-aktionen').hidden = true;
+  } finally { if (shelter) shelter.purge().catch(() => {}); }
+}
 const zeigeErgebnisDateien = () => {
   const tbody = $('ergebnis-dateien'); tbody.textContent = '';
   for (const d of ergebnisDateien) {
@@ -1506,9 +2193,13 @@ document.querySelectorAll('.tabs [data-ziel]').forEach((btn) => {
 
 async function ausfuehren(code) {
   if (laeuft || webRStart || !webRReady) return false;
+  // Vor jedem Lauf noch einmal prüfen, weil Jahre oder Zuordnungen sich geändert haben können.
+  await pruefeEingaben();
+  if (laeuft || webRStart || !webRReady) return false;
   const meineId = ++laufZaehler; aktiveLaufId = meineId;
   laeuft = true; laufT0 = performance.now(); setzeLosKnopf(true); markieren(null);
-  out.textContent = ''; $('bilder').textContent = '';
+  out.textContent = ''; $('bilder').textContent = ''; $('plots-aktionen').hidden = true;
+  letzteZerlegung = null; letzterLauf = null; letzteKennzahlenListe = [];
   ergebnisDateien.length = 0; zeigeErgebnisDateien();
   zeigeLeerErgebnis('Rechnet …');
   $('lauf').classList.remove('an'); $('laufbalken').firstElementChild.style.width = '0';
@@ -1572,32 +2263,51 @@ async function ausfuehren(code) {
       ok = true;
       log(`Fertig in ${dauerText(ms)}`, 'ok');
       log(`engine_cpp_calls=${cpp}`, 'befehl');
-      let kenn = null;
-      try {
-        const rohKenn = await webR.evalRString('.sicr_kennzahlen()', { captureStreams: false });
-        kenn = JSON.parse(rohKenn);
-      } catch (e) { kenn = null; }
-      if (kenn && Array.isArray(kenn.totals)) zeigeKennzahlen(kenn); else zeigeKeineKennzahlen();
-      aktiviereTab('ansicht-ergebnis');
       const m = code.match(/\bsicr\s*\([\s\S]*?\bn\s*=\s*(\d+)/);
       const nLauf = m ? Number(m[1]) : NaN;
       const benutztesN = Number.isFinite(nLauf) && nLauf > 0 ? nLauf : zahlCache.n;
       letztesN = benutztesN;
       const sm = code.match(/\bseed\s*=\s*(-?\d+)/);
       const benutzterSeed = sm ? Number(sm[1]) : zahlCache.seed;
+      let kenn = null;
+      try {
+        const rohKenn = await webR.evalRString('.sicr_kennzahlen()', { captureStreams: false });
+        kenn = JSON.parse(rohKenn);
+      } catch (e) { kenn = null; }
+      let zerlegung = null;
+      try {
+        const rohZ = await webR.evalRString('.sicr_zerlegung()', { captureStreams: false });
+        zerlegung = JSON.parse(rohZ);
+      } catch (e) { zerlegung = null; }
+      let versionen = { sicrcpp: '', r: '', webR: '' };
+      try {
+        const rohV = await webR.evalRString('.sicr_versionen()', { captureStreams: false });
+        versionen = JSON.parse(rohV);
+      } catch (e) {}
+      if (kenn && Array.isArray(kenn.totals)) {
+        zeigeKennzahlen(kenn); zeigeZerlegung(zerlegung);
+      } else { zeigeKeineKennzahlen(); zeigeZerlegung(null); }
+      aktiviereTab('ansicht-ergebnis');
       const sek = (ms / 1000) / benutztesN;
       if (Number.isFinite(sek) && sek > 0) {
-        gemesseneSekProReal = sek;
-        localStorage.setItem(SEK_KEY, String(sek));
-        richtwertAnzeigen();
+        gemesseneSekProReal = sek; localStorage.setItem(SEK_KEY, String(sek)); richtwertAnzeigen();
       }
       if (kenn && Array.isArray(kenn.totals)) {
+        const laufEinstellungen = leseLaufEinstellungen(code, benutztesN, benutzterSeed);
+        const dateiMeta = await dateiMetadaten();
+        const plausiMeta = plausiListe();
+        const zeit = new Date().toISOString();
+        letzterLauf = {
+          zeit, n: benutztesN, seed: benutzterSeed, kennzahlen: letzteKennzahlenListe,
+          einstellungen: laufEinstellungen, dateien: dateiMeta, plausibilitaet: plausiMeta,
+          versionen, skript: code, seitenVersion: SEITEN_VERSION
+        };
         verlaufHinzufuegen({
-          zeit: new Date().toISOString(), n: benutztesN, seed: benutzterSeed,
-          eingaben: eingabenText(), brutto: kenn.totals[0],
+          ...letzterLauf, eingaben: eingabenText(), brutto: kenn.totals[0],
           netto: kenn.totals[0] - kenn.totals[1], dauer_ms: ms
         });
       }
+      if (abbruchId !== meineId) await zeigeGrafik();
       status(`Fertig in ${dauerText(ms)} · sicr()-Läufe mit C++-Kern: ${cpp}`, 'ok');
     }
   } catch (e) {
