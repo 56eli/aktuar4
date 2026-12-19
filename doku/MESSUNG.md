@@ -66,7 +66,7 @@ abwechselnd alt und neu, Median:
 | bis „Bereit“, erster Start | 19,4 s | 13,0 s |
 | bis „Bereit“, 2. und 3. Start (je 4) | 16,8–26,0 s | 5,5–7,1 s |
 | bis zum Ergebnis des ersten Laufs, erster Start | 31,3 s | 30,5 s |
-| Paketdateien im Ordner | 33 | 22 |
+| Paketdateien im Ordner | 33 | 22 (heute wieder 33, siehe unten) |
 
 - **Weitere Starts:** `start.R` nutzt jetzt immer Port 27353 und schickt ETag-Kopfzeilen. Der Browser nimmt die
   Pakete dann aus seinem Cache. Vorher bekam jeder Start einen neuen Port, also war jeder Start ein Kaltstart.
@@ -74,6 +74,20 @@ abwechselnd alt und neu, Median:
   wartet darauf; deshalb sinkt die Zeit bis zum ersten Ergebnis weniger als die Zeit bis „Bereit“.
 - Der Rechner war während der Messung durch andere Arbeit belastet (Last 0,6–4); die Einzelwerte streuen um einige
   Sekunden.
+
+**dplyr und tidyr bei Bedarf:** Seit #22 liegen dplyr, tidyr und ihre Abhängigkeiten wieder im Ordner (33
+Paketdateien, 91,4 MB statt 86,9 MB). Die Seite installiert sie erst, wenn ein Skript sie nennt. Gemessen am
+19.12.2026 mit [`benchmarks/start/vergleich.mjs`](../benchmarks/start/vergleich.mjs) auf einem ruhigen Rechner
+(AMD Ryzen 5 2400G, 8 Threads, 15,6 GB, Linux, Chrome), je 5 Kaltstarts und 15 weitere Starts, abwechselnd,
+Median:
+
+| | ohne dplyr/tidyr (`277d60e`) | mit, bei Bedarf (#22) |
+|---|---:|---:|
+| bis „Bereit“, erster Start | 5,5 s | 5,4 s |
+| bis „Bereit“, weitere Starts | 5,2 s | 5,3 s |
+| bis zum Ergebnis, erster Start | 19,2 s | 18,5 s |
+| bis zum Ergebnis, weitere Starts | 18,6 s | 19,0 s |
+| erstes `library(dplyr)` | – | 1,6 s |
 
 Skripte und Rohdaten liegen in [`benchmarks/aktuar4/`](../benchmarks/aktuar4/):
 - `run.R`: ein Lauf in R.

@@ -21,6 +21,7 @@ Gut zu wissen
 -------------
 - start.R nutzt nur Basis-R (den eingebauten Hilfe-Server), erreichbar nur vom eigenen Rechner (127.0.0.1).
 - Das Skript läuft in einem eigenen R im Browser, nicht in der RStudio-Sitzung. Pakete dort: sicrcpp und seine
-  Abhängigkeiten (data.table, openxlsx2, ggplot2 …); dplyr und tidyr nicht.
+  Abhängigkeiten (data.table, openxlsx2, ggplot2 …). dplyr und tidyr liegen bei und werden beim ersten Lauf
+  geladen, der sie nennt (library(dplyr), dplyr::…); das dauert einmalig einige Sekunden.
 - Langsamer als nativ, aber dieselben Ergebnisse (beim Bauen geprüft, Schwelle 1e-12).
 - Der Ordner führt Code im Browser aus, wie jede Website. Auf einem verwalteten Rechner bitte die IT informieren.

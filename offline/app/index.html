@@ -615,6 +615,9 @@ const EINGABEN = [
 let webR;
 let empfaenger = null;
 let vorladen = null;
+// Pakete, die nur im Repo liegen und erst installiert werden, wenn ein Skript sie nennt; je webR-Sitzung einmal.
+const AUF_ABRUF = ['dplyr', 'tidyr'];
+let aufAbruf = new Map();
 let webRGeneration = 0;
 let webRReady = false;
 let webRStart = false;
@@ -1515,7 +1518,7 @@ const setzeLosKnopf = (an) => {
 const warte = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const starteWebR = async ({ neustart = false } = {}) => {
   const generation = ++webRGeneration;
-  webRStart = true; webRReady = false; vorladen = null;
+  webRStart = true; webRReady = false; vorladen = null; aufAbruf = new Map();
   try {
     if (neustart) status('webR wird neu gestartet …', 'laeuft'); else schritt(1, 'R wird geladen');
     const base = new URL('webr/', location.href).href;
@@ -2208,6 +2211,21 @@ async function ausfuehren(code) {
   await pruefeEingaben();
   // Läuft das Vorladen noch, erst darauf warten: sonst zählte es in Laufzeit, Richtwert und Stopp mit.
   if (vorladen) { status('Pakete werden noch geladen …', 'laeuft'); await vorladen; }
+  // dplyr und tidyr nur installieren, wenn das Skript sie nennt; aus demselben Grund vor Laufzeit und Stopp.
+  const gesucht = AUF_ABRUF.filter((p) =>
+    new RegExp(`\\b(library|require|requireNamespace)\\s*\\(\\s*(package\\s*=\\s*)?["']?${p}\\b|\\b${p}:::?`)
+      .test(code));
+  const fehlt = gesucht.filter((p) => !aufAbruf.has(p));
+  if (fehlt.length) {
+    // Schlägt es fehl, den Eintrag wieder löschen, damit der nächste Lauf es erneut versucht.
+    const v = webR.installPackages(fehlt, { quiet: true })
+      .catch(() => { for (const p of fehlt) if (aufAbruf.get(p) === v) aufAbruf.delete(p); });
+    for (const p of fehlt) aufAbruf.set(p, v);
+  }
+  if (gesucht.length) {
+    status(`${gesucht.join(' und ')} ${gesucht.length > 1 ? 'werden' : 'wird'} geladen …`, 'laeuft');
+    await Promise.all(gesucht.map((p) => aufAbruf.get(p)));
+  }
   if (laeuft || webRStart || !webRReady) return false;
   const meineId = ++laufZaehler; aktiveLaufId = meineId;
   laeuft = true; laufT0 = performance.now(); setzeLosKnopf(true); markieren(null);
