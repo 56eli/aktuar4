@@ -6,3 +6,12 @@ ak3 n=10000 elapsed=484.8 s  48.48 ms/realisation  started=2026-12-18 10:49:45 U
 legacy n=10000 elapsed=1710.4 s  171.04 ms/realisation  started=2026-12-18 10:57:53 UTC
 ak4 n=1000 elapsed=3.0 s  3.00 ms/realisation  started=2026-12-19 08:13:58 UTC
 ak4 n=10000 elapsed=28.7 s  2.87 ms/realisation  started=2026-12-19 08:14:03 UTC
+# 2026-12-19 ab 22:46 UTC, br1, run.R: ak4 = aktuar4 v1.1.1.1 b37191b, ak3 = aktuar3 main 1d95502; davor die Last (loadavg 1 min).
+load 3.10 ak4@b37191b n=1000 elapsed=3.0 s  2.98 ms/realisation  started=2026-12-19 22:46:47 UTC
+load 3.10 ak4@b37191b n=10000 elapsed=29.2 s  2.92 ms/realisation  started=2026-12-19 22:46:51 UTC
+load 3.05 ak4@b37191b n=1000 elapsed=3.5 s  3.54 ms/realisation  started=2026-12-19 22:47:21 UTC
+load 2.89 ak4@b37191b n=10000 elapsed=28.5 s  2.85 ms/realisation  started=2026-12-19 22:47:26 UTC
+load 2.82 ak4@b37191b n=1000 elapsed=3.3 s  3.30 ms/realisation  started=2026-12-19 22:47:55 UTC
+load 2.63 ak3@1d95502 n=1000 elapsed=29.2 s  29.25 ms/realisation  started=2026-12-19 22:50:13 UTC
+load 2.28 ak3@1d95502 n=10000 elapsed=300.5 s  30.05 ms/realisation  started=2026-12-19 22:50:45 UTC
+load 1.78 ak3@1d95502 n=1000 elapsed=28.2 s  28.16 ms/realisation  started=2026-12-19 22:55:48 UTC
