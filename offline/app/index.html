@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <title>sicrcpp offline</title>
 <!-- Rechnet sicrcpp mit dem C++-Kern als WebAssembly in webR, ganz im Browser. Alle Dateien kommen aus diesem
-     Ordner (webr/, repo/, cm/), ausgeliefert von start.R über R's eingebauten Hilfe-Server; kein Netz nötig.
-     ?auto=1 führt beispiel.R sofort aus und schreibt am Ende DONE oder ERROR (für den Test).
+     Ordner (webr/, repo/, cm/), ausgeliefert von start.R über R's eingebauten Hilfe-Server (kein Netz nötig) oder von GitHub Pages unter /rechner/.
+     ?auto=1 führt das aktuelle Skript sofort aus und schreibt am Ende DONE oder ERROR (für den Test).
      cm/ ist CodeMirror 5 (Editor); fehlt es, bleibt das Skript ein einfaches Textfeld. -->
 <link rel="stylesheet" href="cm/codemirror.css">
 <script src="cm/codemirror.js"></script>
@@ -15,149 +15,492 @@
 <script src="cm/matchbrackets.js"></script>
 <style>
   :root {
-    --hg: #f4f5f7; --karte: #fff; --text: #1d232b; --leise: #5f6b7a; --rand: #dfe3e8; --code: #f7f8fa;
-    --akzent: #1f6feb; --akzent-text: #fff; --ok: #1a7f37; --fehler: #c62828; --meldung: #9a6700;
-    --fehler-hg: #fdecea; --schatten: 0 1px 2px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.05);
+    --chrome: #f3f3f3; --pane: #ffffff; --rand: #d0d0d0; --text: #202124; --leise: #6b7280;
+    --akzent: #0969da; --akzent-text: #ffffff; --ok: #1a7f37; --fehler: #cf222e; --meldung: #9a6700;
+    --fehler-hg: #fdecea; --warn-bg: #fff8c5; --warn-rand: #e6d27a; --warn-text: #6b5200;
+    --eingabe: #ffffff; --gutter: #f6f6f6; --hover: #e7e7e7; --auswahl: rgba(9, 105, 218, .18);
+    --cm-keyword: #cf222e; --cm-string: #0a3069; --cm-number: #0550ae; --cm-comment: #6e7781;
+    --cm-variable: #8250df; --cm-builtin: #8250df; --cm-atom: #0550ae; --cm-operator: #24292f;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --hg: #0f1318; --karte: #171c23; --text: #e3e7ec; --leise: #96a1ae; --rand: #2a313b; --code: #11161c;
-      --akzent: #4c8dff; --akzent-text: #fff; --ok: #4ac26b; --fehler: #ff7b72; --meldung: #d29922;
-      --fehler-hg: #3b1d1d; --schatten: none;
+    :root[data-thema="system"] {
+      --chrome: #252526; --pane: #1e1e1e; --rand: #3c3c3c; --text: #d4d4d4; --leise: #9da1a6;
+      --akzent: #4c8dff; --akzent-text: #ffffff; --ok: #4ac26b; --fehler: #ff7b72; --meldung: #d29922;
+      --fehler-hg: #3b1d1d; --warn-bg: #3a2f00; --warn-rand: #6b5a1b; --warn-text: #e6d27a;
+      --eingabe: #252526; --gutter: #252526; --hover: #2d2d30; --auswahl: rgba(76, 141, 255, .25);
+      --cm-keyword: #ff7b72; --cm-string: #a5d6ff; --cm-number: #79c0ff; --cm-comment: #8b949e;
+      --cm-variable: #d2a8ff; --cm-builtin: #d2a8ff; --cm-atom: #79c0ff; --cm-operator: #e3e7ec;
     }
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--hg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 1rem; padding: .7rem 1.5rem;
-    background: var(--karte); border-bottom: 1px solid var(--rand); }
-  .marke { font-weight: 700; font-size: 1.15rem; letter-spacing: -.01em; }
-  .marke span { font-weight: 400; color: var(--leise); }
-  #status { margin-left: auto; padding: .2rem .75rem; border-radius: 999px; font-size: .85rem; background: var(--code);
-    border: 1px solid var(--rand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
-  #status.ok { color: var(--ok); border-color: currentColor; }
-  #status.fehler { color: var(--fehler); border-color: currentColor; }
-  #status.laeuft { color: var(--akzent); border-color: currentColor; }
-  .balken { height: 4px; background: var(--rand); border-radius: 2px; overflow: hidden; }
+  :root[data-thema="dunkel"] {
+    --chrome: #252526; --pane: #1e1e1e; --rand: #3c3c3c; --text: #d4d4d4; --leise: #9da1a6;
+    --akzent: #4c8dff; --akzent-text: #ffffff; --ok: #4ac26b; --fehler: #ff7b72; --meldung: #d29922;
+    --fehler-hg: #3b1d1d; --warn-bg: #3a2f00; --warn-rand: #6b5a1b; --warn-text: #e6d27a;
+    --eingabe: #252526; --gutter: #252526; --hover: #2d2d30; --auswahl: rgba(76, 141, 255, .25);
+    --cm-keyword: #ff7b72; --cm-string: #a5d6ff; --cm-number: #79c0ff; --cm-comment: #8b949e;
+    --cm-variable: #d2a8ff; --cm-builtin: #d2a8ff; --cm-atom: #79c0ff; --cm-operator: #e3e7ec;
+  }
+  :root[data-thema="hell"] { color-scheme: light; }
+  :root[data-thema="dunkel"] { color-scheme: dark; }
+  :root[data-thema="system"] { color-scheme: light dark; }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; padding: 0; }
+  body { overflow: hidden; background: var(--chrome); color: var(--text);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  :focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .92em; }
+
+  #app { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  .werkzeugleiste { flex: 0 0 36px; height: 36px; display: flex; align-items: center; gap: 9px; padding: 0 8px;
+    background: var(--chrome); border-bottom: 1px solid var(--rand); white-space: nowrap; }
+  .marke { font-size: 13px; letter-spacing: -.01em; flex: 0 0 auto; }
+  .marke b { font-weight: 700; }
+  .marke span { color: var(--leise); margin-left: 2px; }
+  .werkzeuge { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  button { font: inherit; font-size: 12px; height: 26px; padding: 0 8px; border: 1px solid var(--rand);
+    border-radius: 2px; background: var(--pane); color: var(--text); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+  button:hover:not(:disabled) { background: var(--hover); }
+  button:disabled { opacity: .55; cursor: default; }
+  button.haupt { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-text); font-weight: 600; }
+  button.haupt:hover:not(:disabled) { background: var(--akzent); filter: brightness(1.08); }
+  button.link { border: 0; background: transparent; color: var(--akzent); padding: 0; height: auto;
+    text-decoration: underline; font-size: 12px; }
+  button.link:hover:not(:disabled) { background: transparent; filter: none; }
+  .play { width: 9px; height: 10px; flex: 0 0 auto; }
+  .werkzeug-rechts { margin-left: auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
+  #status { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 430px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--leise); }
+  #status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #9aa0a6; flex: 0 0 auto; }
+  #status.ok { color: var(--ok); } #status.ok::before { background: var(--ok); }
+  #status.laeuft { color: var(--akzent); } #status.laeuft::before { background: var(--akzent); }
+  #status.fehler { color: var(--fehler); } #status.fehler::before { background: var(--fehler); }
+  #status.warn { color: var(--meldung); } #status.warn::before { background: var(--meldung); }
+  #thema { font: inherit; font-size: 12px; height: 24px; padding: 0 4px; border: 1px solid var(--rand);
+    border-radius: 2px; background: var(--pane); color: var(--text); }
+
+  .balken { height: 4px; background: var(--rand); overflow: hidden; }
   .balken > div { height: 100%; width: 0; background: var(--akzent); transition: width .2s; }
   .balken.wartet > div { background: linear-gradient(90deg, var(--akzent) 0 40%, #8ab4ff 50%, var(--akzent) 60% 100%);
     background-size: 200% 100%; animation: glanz 1.2s linear infinite; }
   @keyframes glanz { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-  #startbalken { border-radius: 0; }
-  main { display: grid; gap: 1rem; padding: 1rem 1.5rem 2rem; max-width: 96rem; margin: 0 auto;
-    grid-template-areas: "dateien" "skript" "ausgabe" "ergebnisse"; }
-  @media (min-width: 1100px) {
-    main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start;
-      grid-template-areas: "dateien ausgabe" "skript ausgabe" "skript ergebnisse"; }
-  }
-  .karte { background: var(--karte); border: 1px solid var(--rand); border-radius: 10px; padding: 1rem 1.1rem;
-    box-shadow: var(--schatten); min-width: 0; }
-  .karte h2 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .75rem; font-size: 1rem; }
-  .karte h2 .nr { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
-    background: var(--akzent); color: var(--akzent-text); font-size: .8rem; }
-  .karte h2 .rechts { margin-left: auto; font-weight: 400; font-size: .85rem; color: var(--leise); }
-  #k-dateien { grid-area: dateien; } #k-skript { grid-area: skript; }
-  #k-ausgabe { grid-area: ausgabe; } #k-ergebnisse { grid-area: ergebnisse; }
-  .hinweis { color: var(--leise); font-size: .88rem; margin: .5rem 0 0; }
-  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .88em; }
-  .ablage { display: block; padding: 1.1rem; text-align: center; border: 2px dashed var(--rand); border-radius: 8px;
-    color: var(--leise); cursor: pointer; transition: border-color .15s, background .15s; }
-  .ablage:hover, body.ziehen .ablage { border-color: var(--akzent); color: var(--text); }
-  body.ziehen .ablage { background: color-mix(in srgb, var(--akzent) 8%, transparent); }
-  .ablage u { color: var(--akzent); text-decoration: none; font-weight: 600; }
-  .ablage.aus { opacity: .5; pointer-events: none; }
-  .liste { list-style: none; margin: .6rem 0 0; padding: 0; }
-  .liste li { display: flex; align-items: center; gap: .6rem; padding: .35rem .2rem; border-top: 1px solid var(--rand); }
-  .liste li:first-child { border-top: 0; }
-  .liste .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .liste .groesse { color: var(--leise); font-size: .85rem; font-variant-numeric: tabular-nums; }
-  .weg { border: 0; background: none; color: var(--leise); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: .1rem .35rem; border-radius: 4px; }
-  .weg:hover { color: var(--fehler); background: var(--fehler-hg); }
-  textarea#skript, .CodeMirror { width: 100%; height: 30rem; border: 1px solid var(--rand); border-radius: 8px;
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .85rem; background: var(--code); color: var(--text); }
-  textarea#skript { padding: .6rem; tab-size: 2; resize: vertical; }
-  .CodeMirror { line-height: 1.45; }
-  .CodeMirror-gutters { background: var(--code); border-right: 1px solid var(--rand); }
+  #startbalken { flex: 0 0 3px; height: 3px; }
+
+  #arbeitsbereich { flex: 1 1 auto; min-height: 0; display: flex; background: var(--chrome); }
+  .spalte { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #spalte-links { flex: 0 0 calc((100% - 4px) * var(--spalte-links)); min-width: 0; }
+  #spalte-rechts { flex: 1 1 0; min-width: 0; }
+  #pane-editor { flex: 0 0 calc((100% - 4px) * var(--oben-links)); min-height: 0; }
+  #pane-konsole { flex: 1 1 0; min-height: 0; }
+  #pane-rechts-oben { flex: 0 0 calc((100% - 4px) * var(--oben-rechts)); min-height: 0; }
+  #pane-rechts-unten { flex: 1 1 0; min-height: 0; }
+  .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+    background: var(--pane); border: 1px solid var(--rand); }
+  .teiler { flex: 0 0 4px; background: var(--chrome); touch-action: none; }
+  #teiler-mitte { cursor: col-resize; }
+  .teiler-h { cursor: row-resize; }
+  .teiler:hover, .teiler:active { background: color-mix(in srgb, var(--akzent) 35%, var(--chrome)); }
+  .tabs { flex: 0 0 27px; height: 27px; display: flex; align-items: stretch; background: var(--chrome);
+    border-bottom: 1px solid var(--rand); overflow: hidden; }
+  .tab { height: 100%; border: 0; border-right: 1px solid var(--rand); border-bottom: 2px solid transparent;
+    border-radius: 0; background: var(--chrome); color: var(--leise); padding: 0 12px; font-size: 13px;
+    cursor: default; display: inline-flex; align-items: center; }
+  .tab[data-ziel] { cursor: pointer; }
+  .tab:hover { color: var(--text); background: var(--chrome); }
+  .tab.aktiv { color: var(--text); background: var(--pane); border-bottom-color: var(--akzent); }
+  .tab-aktion { margin-left: auto; cursor: pointer; font-size: 11px; color: var(--leise); }
+  .tab-aktion.aktiv { color: var(--akzent); }
+  .pane-inhalt { flex: 1 1 auto; min-height: 0; overflow: auto; }
+
+  .editor-inhalt { display: flex; flex-direction: column; overflow: hidden; }
+  .warnleiste { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+    padding: 4px 8px; font-size: 12px; background: var(--warn-bg); color: var(--warn-text);
+    border-bottom: 1px solid var(--warn-rand); }
+  .warnleiste button.link { color: inherit; font-weight: 600; }
+  #editor-flaeche { flex: 1 1 auto; min-height: 0; position: relative; }
+  #editor-flaeche .CodeMirror { height: 100%; width: 100%; background: var(--pane); color: var(--text);
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; line-height: 1.45; }
+  textarea#skript { width: 100%; height: 100%; border: 0; outline: 0; padding: 10px; resize: none;
+    background: var(--pane); color: var(--text); tab-size: 2;
+    font: 13px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .CodeMirror-gutters { background: var(--gutter); border-right: 1px solid var(--rand); }
   .CodeMirror-linenumber { color: var(--leise); }
   .CodeMirror-cursor { border-left-color: var(--text); }
-  .CodeMirror-selected, .CodeMirror-focused .CodeMirror-selected { background: color-mix(in srgb, var(--akzent) 22%, transparent); }
+  .CodeMirror-selected, .CodeMirror-focused .CodeMirror-selected { background: var(--auswahl); }
+  .CodeMirror-focused { outline: 1px solid var(--akzent); outline-offset: -1px; }
+  .cm-s-default .cm-keyword { color: var(--cm-keyword); }
+  .cm-s-default .cm-string { color: var(--cm-string); }
+  .cm-s-default .cm-number { color: var(--cm-number); }
+  .cm-s-default .cm-comment { color: var(--cm-comment); }
+  .cm-s-default .cm-variable-2, .cm-s-default .cm-builtin { color: var(--cm-builtin); }
+  .cm-s-default .cm-variable, .cm-s-default .cm-variable-3 { color: var(--cm-variable); }
+  .cm-s-default .cm-atom { color: var(--cm-atom); }
+  .cm-s-default .cm-operator { color: var(--cm-operator); }
+  .CodeMirror-matchingbracket { color: var(--ok) !important; }
   .zeile-fehler { background: var(--fehler-hg); }
-  @media (prefers-color-scheme: dark) {
-    .cm-s-default .cm-keyword { color: #ff7b72; } .cm-s-default .cm-string { color: #a5d6ff; }
-    .cm-s-default .cm-number { color: #79c0ff; } .cm-s-default .cm-comment { color: #8b949e; }
-    .cm-s-default .cm-variable-2, .cm-s-default .cm-builtin { color: #d2a8ff; } .cm-s-default .cm-atom { color: #79c0ff; }
-    .cm-s-default .cm-operator, .cm-s-default .cm-arg-is { color: #e3e7ec; }
-    .CodeMirror-matchingbracket { color: #4ac26b !important; }
-  }
-  .knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .75rem; }
-  button, .knopf { font: inherit; font-size: .92rem; padding: .45rem 1rem; border-radius: 7px; cursor: pointer;
-    border: 1px solid var(--rand); background: var(--karte); color: var(--text); text-decoration: none;
-    display: inline-flex; align-items: center; gap: .5rem; }
-  button:hover:not(:disabled), .knopf:hover { border-color: var(--akzent); }
-  button.haupt { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-text); font-weight: 600; padding: .5rem 1.3rem; }
-  button.haupt:hover:not(:disabled) { filter: brightness(1.08); }
-  button:disabled { opacity: .5; cursor: default; }
-  kbd { font: .75rem ui-monospace, monospace; padding: .05rem .35rem; border: 1px solid currentColor; border-radius: 4px; opacity: .8; }
-  #lauf { display: none; margin-bottom: .75rem; } #lauf.an { display: block; }
-  #laufinfo { font-size: .85rem; color: var(--leise); margin-top: .3rem; font-variant-numeric: tabular-nums; }
-  #uhr { font-variant-numeric: tabular-nums; }
-  pre#out { margin: 0; background: var(--code); border: 1px solid var(--rand); border-radius: 8px; padding: .7rem .9rem;
-    min-height: 8rem; max-height: 34rem; overflow: auto; white-space: pre-wrap; word-break: break-word;
-    font: .82rem/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+
+  .konsole-inhalt { display: flex; flex-direction: column; overflow: hidden; }
+  #lauf { display: none; flex: 0 0 auto; align-items: center; gap: 8px; padding: 4px 8px;
+    border-bottom: 1px solid var(--rand); background: var(--pane); font-size: 12px; color: var(--leise);
+    font-variant-numeric: tabular-nums; }
+  #lauf.an { display: flex; }
+  #laufbalken { flex: 1 1 auto; min-width: 60px; height: 4px; }
+  #laufinfo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #uhr { margin-left: auto; white-space: nowrap; }
+  pre#out { flex: 1 1 auto; min-height: 0; margin: 0; padding: 8px 10px; overflow: auto; background: var(--pane);
+    color: var(--text); white-space: pre-wrap; word-break: break-word;
+    font: 13px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; }
   #out .befehl { color: var(--leise); }
   #out .meldung { color: var(--meldung); }
   #out .fehler { color: var(--fehler); font-weight: 600; }
   #out .ok { color: var(--ok); font-weight: 600; }
-  #bilder canvas { max-width: 100%; height: auto; border: 1px solid var(--rand); border-radius: 8px; margin-top: .75rem; display: block; background: #fff; }
-  #ergebnisse { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: 0; }
-  #ergebnisse:empty::before { content: "Noch keine."; color: var(--leise); font-size: .9rem; }
-  .endung { font: 700 .65rem ui-monospace, monospace; text-transform: uppercase; padding: .15rem .35rem; border-radius: 4px;
-    background: var(--akzent); color: var(--akzent-text); }
-  .endung.xlsx, .endung.csv { background: #1a7f37; } .endung.rds { background: #8250df; }
-  .knopf .groesse { color: var(--leise); font-size: .82rem; }
-  #allezip { margin-top: .75rem; }
-  footer { text-align: center; color: var(--leise); font-size: .82rem; padding: 0 1rem 1.5rem; }
+
+  .einstellungen { padding: 0 0 8px; }
+  .gruppe-titel { padding: 6px 8px 2px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+    text-transform: uppercase; color: var(--leise); background: var(--chrome); border-bottom: 1px solid var(--rand); }
+  .einstellungen-grid { display: grid; grid-template-columns: 150px minmax(0, 1fr);
+    grid-auto-rows: minmax(30px, auto); align-items: center; column-gap: 8px; padding: 4px 0;
+    border-bottom: 1px solid var(--rand); }
+  .eigen-warnung { margin: 4px 8px 0; padding: 5px 7px; font-size: 12px; line-height: 1.35;
+    background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-rand); border-radius: 2px; }
+  .einstellungen-grid > label { height: 30px; line-height: 29px; padding: 0 8px; color: var(--text);
+    font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--leise); }
+  .einstellungen-grid > input, .einstellungen-grid > select { justify-self: start; }
+  .einstellungen-grid input[type="number"], .einstellungen-grid input[type="text"] {
+    width: calc(100% - 8px); max-width: 200px; height: 23px; font: inherit; font-size: 12px; padding: 0 5px;
+    border: 1px solid var(--rand); border-radius: 2px; background: var(--eingabe); color: var(--text); }
+  .einstellungen-grid select {
+    width: calc(100% - 8px); max-width: 280px; height: 23px; font: inherit; font-size: 12px; padding: 0 5px;
+    border: 1px solid var(--rand); border-radius: 2px; background: var(--eingabe); color: var(--text); }
+  .einstellungen-grid input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--akzent); }
+  .einstellungen-grid input:disabled, .einstellungen-grid select:disabled { opacity: .55; cursor: default; }
+  .feld-hinweis { grid-column: 2; padding: 0 0 4px; font-size: 11px; line-height: 1.35; }
+  .feld-hinweis:empty { display: none; }
+  .feld-hinweis.ok { color: var(--ok); }
+  .feld-hinweis.fehler { color: var(--fehler); }
+  .richtwert { margin: 0; padding: 6px 8px; color: var(--leise); font-size: 11px; }
+
+  .daten-inhalt, .ergebnis-inhalt, .dateien-inhalt, .plots-inhalt, .verlauf-inhalt { padding: 8px; }
+  .ablage { display: block; padding: 8px; border: 1px dashed var(--rand); color: var(--leise);
+    font-size: 12px; text-align: center; cursor: pointer; margin-bottom: 8px; }
+  .ablage:hover, body.ziehen .ablage { border-color: var(--akzent); color: var(--text); }
+  body.ziehen .ablage { background: var(--auswahl); }
+  .ablage.aus { opacity: .5; pointer-events: none; }
+  table.dateitabelle, table.kennzahlen { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .dateitabelle th, .dateitabelle td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--rand); }
+  .dateitabelle th { color: var(--leise); font-weight: 400; font-size: 11px; }
+  .dateitabelle .groesse { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .weg { border: 0; background: none; color: var(--leise); cursor: pointer; font-size: 14px; line-height: 1;
+    padding: 0 4px; height: 20px; }
+  .weg:hover:not(:disabled) { color: var(--fehler); background: var(--fehler-hg); }
+  .hinweis { color: var(--leise); font-size: 11px; margin: 8px 0 0; }
+  .daten-optionen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px;
+    font-size: 12px; }
+  .daten-optionen label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .daten-optionen input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--akzent); }
+  .hinweis-inline { color: var(--leise); font-size: 11px; }
+  .datei-details td { padding: 3px 6px 6px; background: var(--pane); }
+  .datei-pruefzeile { font-size: 11px; line-height: 1.5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .datei-pruefzeile.ok { color: var(--ok); }
+  .datei-pruefzeile.fehler { color: var(--fehler); }
+  .wiederhergestellt { color: var(--meldung); font-size: 11px; }
+  .ergebnis-aktionen { margin: 0 0 6px; }
+  .leer { color: var(--leise); font-size: 12px; margin: 0; }
+  .kennzahlen { width: 100%; max-width: 560px; }
+  .kennzahlen th, .kennzahlen td { padding: 2px 8px; border-bottom: 1px solid var(--rand);
+    font-size: 12px; line-height: 1.45; }
+  .kennzahlen th { text-align: left; font-weight: 400; }
+  .kennzahlen thead th { color: var(--leise); font-size: 11px; }
+  .kennzahlen thead th.zahl { text-align: right; }
+  .kennzahlen td.zahl { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kennzahlen tr.netto th, .kennzahlen tr.netto td { font-weight: 700; border-bottom: 0; }
+  .fehlerbox { background: var(--fehler-hg); border: 1px solid var(--fehler); color: var(--fehler);
+    padding: 8px 10px; white-space: pre-wrap; font-size: 12px; line-height: 1.45; }
+  .datei-aktionen { display: flex; gap: 6px; margin-bottom: 8px; }
+  .dateiname { color: var(--akzent); text-decoration: none; cursor: pointer; }
+  .dateiname:hover { text-decoration: underline; }
+  .endung { font: 700 .65rem ui-monospace, monospace; text-transform: uppercase; padding: 1px 4px;
+    border-radius: 2px; background: var(--akzent); color: #fff; display: inline-block; min-width: 34px;
+    text-align: center; }
+  .endung.xlsx, .endung.csv { background: #1a7f37; }
+  .endung.rds { background: #8250df; }
+  #bilder { display: flex; flex-direction: column; gap: 8px; }
+  #bilder canvas { max-width: 100%; height: auto; border: 1px solid var(--rand); display: block; background: #fff; }
+
+  .datei-pruefzeile.warn { color: var(--meldung); }
+  .ansicht-wahl { display: inline-flex; margin: 6px 0 4px; border: 1px solid var(--rand); border-radius: 2px; overflow: hidden; }
+  .ansicht-knopf { border: 0; border-right: 1px solid var(--rand); border-radius: 0; height: 24px; font-size: 12px; background: var(--pane); }
+  .ansicht-knopf:last-child { border-right: 0; }
+  .ansicht-knopf.aktiv { background: var(--auswahl); color: var(--akzent); font-weight: 600; }
+  .zerlegungstabelle { max-width: 680px; }
+  .zerlegungstabelle th:first-child, .zerlegungstabelle td:first-child { text-align: left; }
+  .zerlegungstabelle tr.summe th, .zerlegungstabelle tr.summe td { font-weight: 700; border-top: 2px solid var(--rand); }
+  .balken-chart { margin: 4px 0 8px; overflow-x: auto; border: 1px solid var(--rand); background: var(--pane); }
+  .balken-chart svg { display: block; }
+  .vergleich h3 { font-size: 13px; margin: 12px 0 4px; }
+  .vergleichstabelle { max-width: 720px; }
+  .einstellungen-diff { margin-top: 8px; }
+  .plots-note { padding: 8px; font-size: 12px; color: var(--warn-text); background: var(--warn-bg);
+    border: 1px solid var(--warn-rand); border-radius: 2px; }
+  /* Ganze Grafik im Plots-Fenster sichtbar, ohne Scrollen (Fensterhöhe bei 1440x900). */
+  #bilder img { max-width: 100%; max-height: max(240px, calc(100vh - 560px)); width: auto; object-fit: contain; border: 1px solid var(--rand); display: block; background: #fff; }
+  .statusleiste { flex: 0 0 22px; height: 22px; display: flex; align-items: center; justify-content: flex-end;
+    padding: 0 8px; background: var(--chrome); border-top: 1px solid var(--rand); color: var(--leise);
+    font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  @media (max-width: 899px) {
+    html, body { height: auto; overflow: auto; }
+    #app { height: auto; min-height: 100vh; overflow: visible; }
+    .werkzeugleiste { height: auto; min-height: 36px; flex: 0 0 auto; flex-wrap: wrap; padding: 4px 8px;
+      row-gap: 4px; white-space: normal; }
+    .werkzeuge { flex-wrap: wrap; }
+    .werkzeug-rechts { margin-left: 0; width: 100%; justify-content: space-between; }
+    #status { max-width: none; white-space: normal; }
+    #arbeitsbereich { display: flex; flex-direction: column; flex: none; }
+    .spalte { display: contents; }
+    .teiler { display: none; }
+    .pane { flex: 0 0 auto; height: 60vh; }
+    #pane-editor, #pane-konsole, #pane-rechts-oben, #pane-rechts-unten { flex: 0 0 auto; height: 60vh; }
+    #pane-editor { order: 1; }
+    #pane-rechts-oben { order: 2; height: auto; min-height: 40vh; }
+    #pane-rechts-unten { order: 3; }
+    #pane-konsole { order: 4; }
+    .statusleiste { flex: 0 0 auto; min-height: 22px; height: auto; padding: 4px 8px; white-space: normal;
+      justify-content: flex-start; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <div class="marke">sicrcpp <span>offline</span></div>
-  <div id="status">Wird gestartet …</div>
-</header>
-<div id="startbalken" class="balken wartet"><div></div></div>
-
-<main>
-  <section class="karte" id="k-dateien">
-    <h2><span class="nr">1</span> Dateien</h2>
-    <label class="ablage aus" id="ablage" for="hochladen">Dateien hierher ziehen oder <u>auswählen</u></label>
-    <input type="file" id="hochladen" multiple disabled hidden>
-    <ul class="liste" id="dateien"></ul>
-    <p class="hinweis">Hochgeladene Dateien liegen im Ordner <code>daten/</code>, z. B. <code>read.csv2("daten/schaeden.csv")</code>.</p>
-  </section>
-
-  <section class="karte" id="k-skript">
-    <h2><span class="nr">2</span> R-Skript</h2>
-    <textarea id="skript" spellcheck="false"></textarea>
-    <div class="knoepfe">
-      <button id="los" class="haupt" disabled>Ausführen <kbd>Strg+Enter</kbd></button>
-      <button id="beispiel">Beispiel laden</button>
+<div id="app">
+  <header class="werkzeugleiste">
+    <div class="marke"><b>sicrcpp</b><span>offline</span></div>
+    <div class="werkzeuge">
+      <button id="los" class="haupt" type="button" disabled title="Skript berechnen (Strg+Enter)">
+        <svg class="play" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0 L10 6 L0 12 Z" fill="currentColor"/></svg>Berechnen</button>
+      <button id="beispiel" type="button" title="Beispiel und Standardwerte laden">Beispiel laden</button>
+      <button id="skript-speichern" type="button" title="Skript als skript.R speichern">Skript speichern</button>
+      <button id="skript-oeffnen" type="button" title="Skript aus .R- oder .txt-Datei laden">Skript öffnen</button>
+      <input type="file" id="skript-datei" accept=".R,.r,.txt" hidden>
+      <button id="dateien-hinzufuegen" type="button" disabled>Dateien hinzufügen</button>
+      <input type="file" id="hochladen" multiple disabled hidden>
     </div>
-  </section>
+    <div class="werkzeug-rechts">
+      <div id="status" role="status">Wird gestartet …</div>
+      <select id="thema" aria-label="Farbschema" title="Farbschema">
+        <option value="system">System</option>
+        <option value="hell">Hell</option>
+        <option value="dunkel">Dunkel</option>
+      </select>
+    </div>
+  </header>
+  <div id="startbalken" class="balken wartet"><div></div></div>
 
-  <section class="karte" id="k-ausgabe">
-    <h2><span class="nr">3</span> Ausgabe <span class="rechts" id="uhr"></span></h2>
-    <div id="lauf"><div class="balken" id="laufbalken"><div></div></div><div id="laufinfo"></div></div>
-    <pre id="out"></pre>
-    <div id="bilder"></div>
-  </section>
-
-  <section class="karte" id="k-ergebnisse">
-    <h2><span class="nr">4</span> Ergebnisse</h2>
-    <ul id="ergebnisse"></ul>
-    <button id="allezip" hidden>Alle herunterladen (.zip)</button>
-    <p class="hinweis">Alles, was das Skript in den Ordner <code>ergebnis/</code> schreibt.</p>
-  </section>
-</main>
-<footer>Gerechnet wird hier im Browser; die Daten verlassen den Rechner nicht.</footer>
+  <main id="arbeitsbereich">
+    <div class="spalte" id="spalte-links">
+      <section class="pane" id="pane-editor">
+        <div class="tabs"><span class="tab aktiv">skript.R</span>
+          <button id="umbrechen" class="tab tab-aktion aktiv" type="button" aria-pressed="true"
+            title="Zeilen im Editor umbrechen">Umbrechen</button></div>
+        <div class="pane-inhalt editor-inhalt">
+          <div class="warnleiste" id="custom-hinweis" hidden>
+            Eigenes Skript – die Einstellungen gelten nicht.
+            <button class="link" id="neu-erzeugen" type="button">Aus Einstellungen neu erzeugen</button>
+          </div>
+          <div id="editor-flaeche">
+            <textarea id="skript" spellcheck="false"></textarea>
+          </div>
+        </div>
+      </section>
+      <div class="teiler teiler-h" id="teiler-links" role="separator" aria-orientation="horizontal"
+        title="Ziehen zum Ändern; Doppelklick setzt zurück"></div>
+      <section class="pane" id="pane-konsole">
+        <div class="tabs"><span class="tab aktiv">Konsole</span></div>
+        <div class="pane-inhalt konsole-inhalt">
+          <div id="lauf">
+            <div class="balken" id="laufbalken"><div></div></div>
+            <span id="laufinfo"></span>
+            <span id="uhr"></span>
+          </div>
+          <pre id="out"></pre>
+        </div>
+      </section>
+    </div>
+    <div class="teiler" id="teiler-mitte" role="separator" aria-orientation="vertical"
+      title="Ziehen zum Ändern; Doppelklick setzt zurück"></div>
+    <div class="spalte" id="spalte-rechts">
+      <section class="pane" id="pane-rechts-oben">
+        <div class="tabs" role="tablist">
+          <button class="tab aktiv" type="button" role="tab" aria-selected="true" data-ziel="ansicht-einstellungen">Einstellungen</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-ziel="ansicht-daten">Daten</button>
+        </div>
+        <div class="pane-inhalt" id="ansicht-einstellungen">
+          <div class="einstellungen">
+            <div class="gruppe-titel">Eingaben</div>
+            <div class="einstellungen-grid">
+              <label for="schadendaten">Schadendaten</label>
+              <select id="schadendaten"><option value="">Beispieldaten</option></select>
+              <div class="feld-hinweis" id="spaltenpruefung"></div>
+              <label for="indizes">Indizes</label>
+              <select id="indizes"><option value="">Beispieldaten</option></select>
+              <label for="exposure">Exposure</label>
+              <select id="exposure"><option value="">Beispieldaten</option></select>
+              <label for="rv-datei">Rückversicherung</label>
+              <select id="rv-datei"><option value="">Beispieldaten</option></select>
+              <label for="aktive-renten">Aktive Renten</label>
+              <select id="aktive-renten"><option value="">Beispieldaten</option></select>
+              <label for="rentenpool">Rentenpool</label>
+              <select id="rentenpool"><option value="">Beispieldaten</option></select>
+              <label for="sterbetafel">Sterbetafel</label>
+              <select id="sterbetafel"><option value="">Beispieldaten</option></select>
+              <label for="altersverschiebung">Altersverschiebung</label>
+              <select id="altersverschiebung"><option value="">Beispieldaten</option></select>
+            </div>
+            <div class="eigen-warnung" id="eigen-hinweis" hidden></div>
+            <div class="gruppe-titel">Simulation</div>
+            <div class="einstellungen-grid">
+              <label for="n">Realisationen n</label>
+              <input id="n" type="number" min="1" max="100000" step="1" value="100">
+              <label for="seed">Seed</label>
+              <input id="seed" type="number" step="1" value="12345">
+              <label for="schwelle">Großschadengrenze</label>
+              <input id="schwelle" type="text" inputmode="numeric" autocomplete="off" value="400.000">
+              <label for="rueckversicherung">Rückversicherung verwenden</label>
+              <input id="rueckversicherung" type="checkbox" checked>
+              <label for="renten">Renten verwenden</label>
+              <input id="renten" type="checkbox" checked>
+            </div>
+            <p class="richtwert" id="richtwert">Richtwert: etwa 2,8 s bei 100 Realisationen</p>
+            <div class="gruppe-titel">Ausgabe</div>
+            <div class="einstellungen-grid">
+              <label for="grafik-reserve">Grafik: Reserve vs. Best Estimate</label>
+              <input id="grafik-reserve" type="checkbox" checked>
+            </div>
+            <div class="gruppe-titel">Jahre</div>
+            <div class="einstellungen-grid">
+              <label for="anfall-von">Anfalljahr von</label>
+              <input id="anfall-von" type="number" min="1800" max="2200" step="1" value="1989">
+              <label for="anfall-bis">Anfalljahr bis</label>
+              <input id="anfall-bis" type="number" min="1800" max="2200" step="1" value="2023">
+              <label for="pool-von">Jahre für Pools von</label>
+              <input id="pool-von" type="number" min="1800" max="2200" step="1" value="2014">
+              <label for="pool-bis">Jahre für Pools bis</label>
+              <input id="pool-bis" type="number" min="1800" max="2200" step="1" value="2023">
+            </div>
+          </div>
+        </div>
+        <div class="pane-inhalt" id="ansicht-daten" hidden>
+          <div class="daten-inhalt">
+            <div class="ablage aus" id="ablage">Dateien hierher ziehen</div>
+            <table class="dateitabelle">
+              <thead><tr><th>Name</th><th class="groesse">Größe</th><th class="groesse">Zeilen</th>
+                <th class="groesse">Spalten</th><th>Trennzeichen</th><th></th></tr></thead>
+              <tbody id="dateien"></tbody>
+            </table>
+            <div class="daten-optionen">
+              <label for="dateien-merken"><input type="checkbox" id="dateien-merken"> Dateien in diesem Browser merken</label>
+              <button id="gemerkte-loeschen" type="button">Gemerkte Dateien löschen</button>
+              <span class="hinweis-inline" id="daten-persist-hinweis"></span>
+            </div>
+            <p class="hinweis">Hochgeladene Dateien liegen im Ordner <code>daten/</code>, z. B. <code>read.csv2("daten/schaeden.csv")</code>.</p>
+          </div>
+        </div>
+      </section>
+      <div class="teiler teiler-h" id="teiler-rechts" role="separator" aria-orientation="horizontal"
+        title="Ziehen zum Ändern; Doppelklick setzt zurück"></div>
+      <section class="pane" id="pane-rechts-unten">
+        <div class="tabs" role="tablist">
+          <button class="tab aktiv" type="button" role="tab" aria-selected="true" data-ziel="ansicht-ergebnis">Ergebnis</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-ziel="ansicht-verlauf">Verlauf</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-ziel="ansicht-dateien">Dateien</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-ziel="ansicht-plots">Plots</button>
+        </div>
+        <div class="pane-inhalt ergebnis-inhalt" id="ansicht-ergebnis">
+          <p class="leer" id="ergebnis-leer">Noch kein Lauf.</p>
+          <div id="ergebnis-kennzahlen" hidden>
+            <div class="ergebnis-aktionen">
+              <button id="tabelle-kopieren" type="button">Tabelle kopieren</button>
+              <button id="protokoll-download" type="button">Protokoll</button>
+              <button id="excel-vollstaendig" type="button">Excel (vollständig)</button>
+            </div>
+            <div id="ansicht-gesamt">
+              <table class="kennzahlen">
+                <thead><tr><th>Kennzahl</th><th class="zahl">Wert</th></tr></thead>
+                <tbody id="kennzahlen-body"></tbody>
+              </table>
+            </div>
+            <div class="ansicht-wahl" id="ergebnis-wahl" role="group" aria-label="Ergebnisansicht">
+              <button class="ansicht-knopf aktiv" type="button" data-ansicht="gesamt" aria-pressed="true">Gesamt</button>
+              <button class="ansicht-knopf" type="button" data-ansicht="anfalljahr" aria-pressed="false">nach Anfalljahr</button>
+              <button class="ansicht-knopf" type="button" data-ansicht="zahlungsjahr" aria-pressed="false">nach Zahlungsjahr</button>
+            </div>
+            <div id="ansicht-anfalljahr" class="zerlegung" hidden>
+              <div class="ergebnis-aktionen">
+                <button id="anfalljahr-kopieren" type="button">Tabelle kopieren</button>
+              </div>
+              <table class="kennzahlen zerlegungstabelle">
+                <thead><tr><th>Anfalljahr</th><th class="zahl">Brutto</th><th class="zahl">Rückversicherung</th><th class="zahl">Netto</th></tr></thead>
+                <tbody id="anfalljahr-body"></tbody>
+              </table>
+            </div>
+            <div id="ansicht-zahlungsjahr" class="zerlegung" hidden>
+              <div class="ergebnis-aktionen">
+                <button id="zahlungsjahr-kopieren" type="button">Tabelle kopieren</button>
+              </div>
+              <div class="balken-chart" id="zahlungsjahr-chart"></div>
+              <table class="kennzahlen zerlegungstabelle">
+                <thead><tr><th>Zahlungsjahr</th><th class="zahl">Brutto</th><th class="zahl">Rückversicherung</th><th class="zahl">Netto</th></tr></thead>
+                <tbody id="zahlungsjahr-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="fehlerbox" id="ergebnis-fehler" hidden></div>
+        </div>
+        <div class="pane-inhalt dateien-inhalt" id="ansicht-dateien" hidden>
+          <div class="datei-aktionen">
+            <button id="excel-download" class="haupt" type="button" hidden>Excel herunterladen</button>
+            <button id="allezip" type="button" hidden>Alle als .zip</button>
+          </div>
+          <table class="dateitabelle">
+            <thead><tr><th>Typ</th><th>Name</th><th class="groesse">Größe</th></tr></thead>
+            <tbody id="ergebnis-dateien"></tbody>
+          </table>
+          <p class="leer" id="ergebnis-dateien-leer">Das Skript hat noch nichts in den Ordner <code>ergebnis/</code> geschrieben.</p>
+        </div>
+        <div class="pane-inhalt verlauf-inhalt" id="ansicht-verlauf" hidden>
+          <div class="datei-aktionen">
+            <button id="verlauf-leeren" type="button">Verlauf leeren</button>
+          </div>
+          <table class="dateitabelle verlaufstabelle">
+            <thead><tr><th></th><th>Zeit</th><th class="groesse">n</th><th class="groesse">Seed</th><th>Eingaben</th>
+              <th class="groesse">Brutto</th><th class="groesse">Netto</th><th class="groesse">Dauer</th></tr></thead>
+            <tbody id="verlauf-body"></tbody>
+          </table>
+          <p class="leer" id="verlauf-leer">Noch kein Lauf.</p>
+          <div class="vergleich" id="vergleich" hidden>
+            <h3>Vergleichen</h3>
+            <div class="ergebnis-aktionen">
+              <button id="vergleich-kopieren" type="button">Tabelle kopieren</button>
+            </div>
+            <table class="kennzahlen vergleichstabelle">
+              <thead><tr><th>Kennzahl</th><th class="zahl">Lauf A</th><th class="zahl">Lauf B</th>
+                <th class="zahl">B − A</th><th class="zahl">B − A in %</th></tr></thead>
+              <tbody id="vergleich-body"></tbody>
+            </table>
+            <div class="einstellungen-diff" id="vergleich-einstellungen"></div>
+          </div>
+        </div>
+        <div class="pane-inhalt plots-inhalt" id="ansicht-plots" hidden>
+          <div class="datei-aktionen" id="plots-aktionen" hidden>
+            <button id="grafik-download" type="button">PNG herunterladen</button>
+          </div>
+          <div id="bilder"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <div class="statusleiste" id="statusleiste-text"></div>
+</div>
 
 <script type="module">
 const $ = (id) => document.getElementById(id);
@@ -167,21 +510,504 @@ const log = (s, cls) => {
   const span = document.createElement('span'); if (cls) span.className = cls; span.textContent = s + '\n'; out.append(span);
   if (unten) out.scrollTop = out.scrollHeight;
 };
-const status = (text, art = '') => { $('status').textContent = text; $('status').className = art; $('status').title = text; };
-// m:ss.mmm, z. B. 0:03.612
-const zeit = (ms) => {
-  const t = Math.max(0, Math.round(ms)), m = Math.floor(t / 60000), s = Math.floor(t / 1000) % 60;
-  return `${m}:${String(s).padStart(2, '0')}.${String(t % 1000).padStart(3, '0')}`;
+let statusWarnung = '';
+let statusBasis = ['Wird gestartet …', ''];
+const status = (text, art = '') => {
+  statusBasis = [text, art];
+  const voll = text + (statusWarnung && !text.includes('Warnung') ? ` · ${statusWarnung}` : '');
+  $('status').textContent = voll; $('status').className = art; $('status').title = voll;
+};
+// Dauer auf Deutsch: "7,5 s" bzw. "1 min 12 s".
+const dauerText = (ms) => {
+  const t = Math.max(0, Math.round(ms));
+  const ges = Math.round(t / 1000);
+  if (ges < 60) return `${(t / 1000).toFixed(1).replace('.', ',')} s`;
+  return `${Math.floor(ges / 60)} min ${ges % 60} s`;
 };
 const groesse = (b) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1).replace('.', ',')} KB`
   : `${(b / 1048576).toFixed(1).replace('.', ',')} MB`;
 const auto = new URLSearchParams(location.search).has('auto');
 const HOME = '/home/web_user';
+const SEITEN_VERSION = '1.0';
 const beispiel = async () => (await fetch('beispiel.R')).text();
 // Für den Test: Ergebnisdateien als Base64 (nativ verglichen) und was der sicr()-Fortschrittsbalken empfing.
 window.__ergebnis = {};
 const neuerFortschritt = () => ({ meldungen: 0, letzte: null, erste_ms: null, letzte_ms: null, ende_ms: null });
 window.__fortschritt = neuerFortschritt();
+
+// ---- Farbschema ----
+const THEMA_KEY = 'sicr-thema';
+const themaWahl = $('thema');
+const THEMEN = ['system', 'hell', 'dunkel'];
+const gespeichertesThema = localStorage.getItem(THEMA_KEY);
+themaWahl.value = THEMEN.includes(gespeichertesThema) ? gespeichertesThema : 'system';
+document.documentElement.dataset.thema = themaWahl.value;
+themaWahl.addEventListener('change', () => {
+  const wert = THEMEN.includes(themaWahl.value) ? themaWahl.value : 'system';
+  themaWahl.value = wert;
+  document.documentElement.dataset.thema = wert;
+  localStorage.setItem(THEMA_KEY, wert);
+});
+// Derselbe Ordner läuft lokal über start.R und auf GitHub Pages unter /rechner/.
+const LOKAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
+$('statusleiste-text').textContent = 'Gerechnet wird im Browser; die Daten verlassen den Rechner nicht.'
+  + (LOKAL ? ' · lokal über start.R' : ' · Online-Fassung, dieselbe Seite wie im Offline-Zip');
+if (!LOKAL) { document.querySelector('.marke span').textContent = 'online'; document.title = 'sicrcpp online'; }
+
+// ---- Teilergrößen (wie RStudio: eine senkrechte, je Spalte eine waagerechte Trennlinie) ----
+const LAYOUT_KEY = 'sicr-layout';
+const STANDARD_LAYOUT = { spalte: 0.5, links: 0.58, rechts: 0.48 };
+const layout = { ...STANDARD_LAYOUT };
+try { Object.assign(layout, JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}')); } catch {}
+const klemme = (v, min, max) => Math.min(max, Math.max(min, Number.isFinite(v) ? v : min));
+const normalisiereLayout = () => {
+  layout.spalte = klemme(layout.spalte, 0.2, 0.8);
+  layout.links = klemme(layout.links, 0.2, 0.8);
+  layout.rechts = klemme(layout.rechts, 0.2, 0.8);
+};
+normalisiereLayout();
+const wendeLayoutAn = () => {
+  const a = $('arbeitsbereich');
+  a.style.setProperty('--spalte-links', String(layout.spalte));
+  a.style.setProperty('--oben-links', String(layout.links));
+  a.style.setProperty('--oben-rechts', String(layout.rechts));
+};
+const speichereLayout = () => localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+wendeLayoutAn();
+const ziehTeiler = (el, art, flaeche) => {
+  el.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return;
+    ev.preventDefault(); el.setPointerCapture(ev.pointerId);
+    document.body.style.userSelect = 'none';
+    const bewege = (e) => {
+      const r = flaeche().getBoundingClientRect();
+      const roh = art === 'spalte' ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
+      layout[art] = klemme(roh, 0.2, 0.8);
+      wendeLayoutAn();
+    };
+    const ende = () => {
+      document.body.style.userSelect = '';
+      speichereLayout();
+      el.removeEventListener('pointermove', bewege);
+      el.removeEventListener('pointerup', ende);
+      el.removeEventListener('pointercancel', ende);
+    };
+    el.addEventListener('pointermove', bewege);
+    el.addEventListener('pointerup', ende);
+    el.addEventListener('pointercancel', ende);
+  });
+  el.addEventListener('dblclick', () => { layout[art] = STANDARD_LAYOUT[art]; wendeLayoutAn(); speichereLayout(); });
+};
+ziehTeiler($('teiler-mitte'), 'spalte', () => $('arbeitsbereich'));
+ziehTeiler($('teiler-links'), 'links', () => $('spalte-links'));
+ziehTeiler($('teiler-rechts'), 'rechts', () => $('spalte-rechts'));
+
+const EINGABEN = [
+  { key: 'claims_data', label: 'Schadendaten', objekt: 'claims_data_xmpl', id: 'schadendaten' },
+  { key: 'indices', label: 'Indizes', objekt: 'indices_xmpl', id: 'indizes' },
+  { key: 'exposure', label: 'Exposure', objekt: 'exposure_xmpl', id: 'exposure' },
+  { key: 'reinsurance', label: 'Rückversicherung', objekt: 'reinsurance_xmpl', id: 'rv-datei' },
+  { key: 'active_annuities', label: 'Aktive Renten', objekt: 'active_annuities_xmpl', id: 'aktive-renten' },
+  { key: 'pool_of_annuities', label: 'Rentenpool', objekt: 'pool_of_annuities_xmpl', id: 'rentenpool' },
+  { key: 'mortality', label: 'Sterbetafel', objekt: 'mortality_xmpl', id: 'sterbetafel' },
+  { key: 'age_shift', label: 'Altersverschiebung', objekt: 'age_shift_xmpl', id: 'altersverschiebung' }
+];
+let webR;
+let empfaenger = null;
+let webRGeneration = 0;
+let webRReady = false;
+let webRStart = false;
+let laeuft = false;
+let laufZaehler = 0;
+let aktiveLaufId = 0;
+let abbruchId = 0;
+let laufT0 = 0;
+let letztesN = 100;
+const dateien = new Map();
+let beispielText = await beispiel();
+let custom = false;
+let zahlCache = { n: 100, seed: 12345, schwelle: 400000,
+  anfallVon: 1989, anfallBis: 2023, poolVon: 2014, poolBis: 2023 };
+const SEK_KEY = 'sicr-sek-pro-realisation';
+let gemesseneSekProReal = (() => {
+  const x = Number(localStorage.getItem(SEK_KEY));
+  return Number.isFinite(x) && x > 0 ? x : null;
+})();
+
+// ---- R-Helfer: Datei lesen, Eingaben prüfen und Kennzahlen aus globalenv ----
+const R_HELFER = String.raw`
+.sicr_lese_datei <- function(path) {
+  if (grepl("\\.xlsx?$", path, ignore.case = TRUE)) return(openxlsx2::read_xlsx(path))
+  erste <- readLines(path, n = 1L, warn = FALSE)
+  leser <- if (length(erste) && grepl(";", erste, fixed = TRUE)) read.csv2 else read.csv
+  leser(path, check.names = FALSE)
+}
+
+.sicr_datei_info <- function(path) {
+  res <- tryCatch({
+    d <- .sicr_lese_datei(path)
+    sep <- if (grepl("\\.xlsx?$", path, ignore.case = TRUE)) "Excel" else {
+      erste <- readLines(path, n = 1L, warn = FALSE)
+      if (length(erste) && grepl(";", erste, fixed = TRUE)) ";" else ","
+    }
+    paste(nrow(d), ncol(d), sep, sep = "\t")
+  }, error = function(e) paste("ERR", "", "", gsub("[\t\r\n]", " ", conditionMessage(e)), sep = "\t"))
+  res
+}
+
+.sicr_pruefe_eingabe <- function(path, objekt) {
+  res <- tryCatch({
+    d <- .sicr_lese_datei(path)
+    erwartet <- if (exists(objekt, envir = globalenv(), inherits = TRUE))
+      names(get(objekt, envir = globalenv(), inherits = TRUE))
+    else names(getExportedValue("sicrcpp", objekt))
+    fehlend <- setdiff(erwartet, names(d))
+    extra <- setdiff(names(d), erwartet)
+    von <- ""; bis <- ""
+    if (objekt == "claims_data_xmpl" && "Origin_year" %in% names(d)) {
+      oy <- suppressWarnings(as.numeric(d$Origin_year)); oy <- oy[is.finite(oy)]
+      if (length(oy)) { von <- as.character(min(oy)); bis <- as.character(max(oy)) }
+    }
+    list(ok = length(fehlend) == 0, fehlend = paste(fehlend, collapse = ", "),
+      extra = paste(extra, collapse = ", "), von = von, bis = bis, fehler = "")
+  }, error = function(e) list(ok = FALSE, fehlend = "", extra = "", von = "", bis = "",
+    fehler = conditionMessage(e)))
+  paste(if (res$ok) "OK" else "BAD", gsub("[\t\r\n]", " ", res$fehlend),
+    gsub("[\t\r\n]", " ", res$extra), res$von, res$bis,
+    gsub("[\t\r\n]", " ", res$fehler), sep = "\t")
+}
+
+.sicr_kennzahlen <- function() {
+  if (!exists("sim_result", envir = globalenv(), inherits = FALSE)) return("null")
+  sr <- get("sim_result", envir = globalenv(), inherits = FALSE)
+  if (!is.array(sr) || length(dim(sr)) != 3L) return("null")
+  dn <- dimnames(sr)
+  if (is.null(dn) || length(dn) < 3L || is.null(dn[[3L]]) || !"Gross_sum" %in% dn[[3L]]) return("null")
+  layer <- c("Gross_sum", "Reinsurance_sum", "Claim_payments",
+    "Active_annuities_payments", "Future_annuities_payments", "Reinsurance_xl", "Reinsurance_quota_share")
+  if (!all(layer %in% dn[[3L]])) return("null")
+  totals <- vapply(layer, function(k) sum(sr[, , k]), numeric(1))
+  nr <- dim(sr)[1L]
+  known_rows <- NA_integer_
+  if (exists("large_claims_list", envir = globalenv(), inherits = FALSE)) {
+    lcl <- get("large_claims_list", envir = globalenv(), inherits = FALSE)
+    kr <- tryCatch(nrow(lcl), error = function(e) NULL)
+    if (!is.null(kr) && length(kr) == 1L && is.finite(kr)) known_rows <- as.integer(kr)
+  }
+  known <- NULL; ibnr <- NULL
+  if (!is.na(known_rows) && known_rows >= 1L && known_rows <= nr) {
+    known <- sum(sr[seq_len(known_rows), , "Gross_sum"])
+    ibnr <- if (nr > known_rows) sum(sr[(known_rows + 1L):nr, , "Gross_sum"]) else 0
+  }
+  num <- function(x) if (is.null(x) || !is.finite(x)) "null" else sprintf("%.17g", x)
+  paste0('{"totals":[', paste(vapply(totals, num, ""), collapse = ","),
+    '],"known":', num(known), ',"ibnr":', num(ibnr), '}')
+}
+
+.sicr_jstr <- function(x) {
+  if (length(x) != 1L || is.na(x)) return('""')
+  encodeString(as.character(x), quote = '"')
+}
+
+.sicr_jnum <- function(x) if (!is.finite(x)) "null" else sprintf("%.17g", x)
+
+.sicr_versionen <- function() {
+  ver <- function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "")
+  paste0('{"sicrcpp":', .sicr_jstr(ver("sicrcpp")), ',"r":', .sicr_jstr(R.version.string),
+    ',"webR":', .sicr_jstr(ver("webr")), '}')
+}
+
+.sicr_plausi <- function(path, objekt, first_orig_year, last_orig_year, indices_pfad = "") {
+  ergebnis <- tryCatch({
+    d <- .sicr_lese_datei(path)
+    msgs <- character(0)
+    fun <- switch(objekt,
+      claims_data_xmpl = function() claims_data_ok(d, last_orig_year),
+      indices_xmpl = function() indices_ok(d, first_orig_year, last_orig_year),
+      exposure_xmpl = function() exposure_ok(d, first_orig_year, last_orig_year),
+      reinsurance_xmpl = function() {
+        idx <- if (nzchar(indices_pfad) && file.exists(indices_pfad)) .sicr_lese_datei(indices_pfad)
+          else if (exists("indices", envir = globalenv(), inherits = TRUE))
+            get("indices", envir = globalenv(), inherits = TRUE)
+          else sicrcpp::indices_xmpl
+        reinsurance_ok(d, idx, first_orig_year, last_orig_year)
+      },
+      active_annuities_xmpl = function() active_annuities_ok(d, last_orig_year),
+      pool_of_annuities_xmpl = function() pool_of_annuities_ok(d),
+      mortality_xmpl = function() mortality_ok(d),
+      age_shift_xmpl = function() age_shift_ok(d),
+      function() TRUE)
+    aus <- capture.output({
+      val <- withCallingHandlers(fun(),
+        warning = function(w) { msgs <<- c(msgs, conditionMessage(w)); invokeRestart("muffleWarning") },
+        message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") })
+    })
+    findings <- c(aus, msgs)
+    findings <- findings[nzchar(trimws(findings))]
+    if (is.data.frame(d)) {
+      zeilen_num <- function(idx) paste(head(unique(idx), 5L), collapse = ", ")
+      if (objekt == "claims_data_xmpl") {
+        req <- c("Claim_id", "Origin_year", "Calendar_year", "Cl_payment_cal",
+          "Cl_reserve", "An_payment_cal", "An_reserve")
+        vorhanden <- intersect(req, names(d))
+        if (length(vorhanden)) {
+          na_rows <- which(!complete.cases(d[, vorhanden, drop = FALSE]))
+          if (length(na_rows)) findings <- c(findings,
+            paste0("NA in erforderlichen Spalten: Zeilen ", zeilen_num(na_rows)))
+        }
+        if (all(c("Claim_id", "Calendar_year") %in% names(d))) {
+          key <- d[, c("Claim_id", "Calendar_year")]
+          dup <- duplicated(key) | duplicated(key, fromLast = TRUE)
+          if (any(dup)) findings <- c(findings,
+            paste0("Doppelte (Claim_id, Calendar_year)-Paare: Zeilen ", zeilen_num(which(dup))))
+        }
+        if ("Cl_payment_cal" %in% names(d)) {
+          neg <- which(suppressWarnings(as.numeric(d$Cl_payment_cal)) < 0)
+          if (length(neg)) findings <- c(findings,
+            paste0("Negative Cl_payment_cal: Zeilen ", zeilen_num(neg)))
+        }
+        if ("Origin_year" %in% names(d)) {
+          oy <- suppressWarnings(as.numeric(d$Origin_year))
+          ausser <- which(is.finite(oy) & (oy < first_orig_year | oy > last_orig_year))
+          if (length(ausser)) findings <- c(findings,
+            paste0("Anfalljahre außerhalb ", first_orig_year, "–", last_orig_year,
+              ": Zeilen ", zeilen_num(ausser)))
+        }
+      }
+      if (objekt %in% c("indices_xmpl", "exposure_xmpl", "reinsurance_xmpl")) {
+        jahr_spalte <- if (objekt == "indices_xmpl") "Calendar_year" else "Origin_year"
+        if (jahr_spalte %in% names(d)) {
+          jahre <- suppressWarnings(as.integer(d[[jahr_spalte]]))
+          fehlend <- setdiff(seq.int(first_orig_year, last_orig_year), jahre[is.finite(jahre)])
+          if (length(fehlend)) findings <- c(findings,
+            paste0("Fehlende ", jahr_spalte, " im Bereich ", first_orig_year, "–",
+              last_orig_year, ": ", paste(head(fehlend, 10L), collapse = ", ")))
+        }
+      }
+    }
+    findings <- unique(findings)
+    list(ok = length(findings) == 0L, findings = findings)
+  }, error = function(e) list(ok = FALSE,
+    findings = paste0("Prüfung fehlgeschlagen: ", conditionMessage(e))))
+  paste0('{"ok":', if (isTRUE(ergebnis$ok)) "true" else "false",
+    ',"findings":[', paste(vapply(ergebnis$findings, .sicr_jstr, ""), collapse = ","), ']}')
+}
+
+.sicr_zerlegung_dfs <- function() {
+  if (!exists("sim_result", envir = globalenv(), inherits = FALSE)) return(NULL)
+  sr <- get("sim_result", envir = globalenv(), inherits = FALSE)
+  if (!is.array(sr) || length(dim(sr)) != 3L) return(NULL)
+  dn <- dimnames(sr)
+  if (is.null(dn) || length(dn) < 3L || is.null(dn[[3L]])) return(NULL)
+  layer <- c("Gross_sum", "Reinsurance_sum", "Claim_payments",
+    "Active_annuities_payments", "Future_annuities_payments", "Reinsurance_xl", "Reinsurance_quota_share")
+  if (!all(layer %in% dn[[3L]])) return(NULL)
+  nr <- dim(sr)[1L]; nc <- dim(sr)[2L]
+  mat <- function(k) {
+    m <- sr[, , k]
+    if (is.null(dim(m))) m <- matrix(m, nrow = nr, ncol = nc)
+    m
+  }
+  gross <- mat("Gross_sum"); re <- mat("Reinsurance_sum")
+  tot <- vapply(layer, function(k) sum(mat(k)), numeric(1))
+  lcl <- if (exists("large_claims_list", envir = globalenv(), inherits = FALSE))
+    get("large_claims_list", envir = globalenv(), inherits = FALSE) else NULL
+  known_rows <- if (is.data.frame(lcl)) nrow(lcl) else 0L
+  orig <- rep(NA_character_, nr)
+  if (known_rows > 0L && known_rows <= nr && "Origin_year" %in% names(lcl))
+    orig[seq_len(known_rows)] <- as.character(lcl$Origin_year)
+  # sicr() gibt für IBNR-Zeilen kein Anfalljahr zurück (R/sicr.R), daher eine Zeile "IBNR".
+  if (anyNA(orig)) orig[is.na(orig)] <- "IBNR"
+  labs <- unique(orig)
+  # Jahre aufsteigend, die IBNR-Zeile zuletzt.
+  nums <- suppressWarnings(as.numeric(labs))
+  labs <- c(labs[!is.na(nums)][order(nums[!is.na(nums)])], labs[is.na(nums)])
+  agg <- function(v) vapply(labs, function(l) sum(v[orig == l]), numeric(1))
+  ag <- agg(rowSums(gross)); ar <- agg(rowSums(re))
+  anf <- data.frame(Jahr = c(labs, "Summe"),
+    Brutto = c(ag, sum(ag)), RV = c(ar, sum(ar)),
+    Netto = c(ag - ar, sum(ag) - sum(ar)), stringsAsFactors = FALSE)
+  cg <- colSums(gross); cr <- colSums(re)
+  nz <- which(cg != 0 | cr != 0)
+  letzte <- if (length(nz)) max(nz) else 0L
+  idx <- if (letzte > 0L) seq_len(letzte) else integer(0)
+  jahre_alle <- if (!is.null(colnames(sr))) colnames(sr) else as.character(seq_len(nc))
+  if (is.null(jahre_alle)) jahre_alle <- as.character(seq_len(nc))
+  zahl <- data.frame(Jahr = c(jahre_alle[idx], "Summe"),
+    Brutto = c(cg[idx], sum(cg[idx])), RV = c(cr[idx], sum(cr[idx])),
+    Netto = c(cg[idx] - cr[idx], sum(cg[idx]) - sum(cr[idx])), stringsAsFactors = FALSE)
+  kenn <- data.frame(Kennzahl = c("Brutto gesamt", "Rückversicherung gesamt", "Schadenzahlungen",
+    "Laufende Renten", "Künftige Renten", "XL", "Quote"), Wert = unname(tot), stringsAsFactors = FALSE)
+  if (known_rows >= 1L && known_rows <= nr) {
+    known <- sum(gross[seq_len(known_rows), ])
+    ibnr_v <- if (nr > known_rows) sum(gross[(known_rows + 1L):nr, ]) else 0
+    kenn <- rbind(kenn, data.frame(Kennzahl = c("Bekannte Schäden", "IBNR"), Wert = c(known, ibnr_v)))
+  }
+  kenn <- rbind(kenn, data.frame(Kennzahl = "Netto",
+    Wert = tot[["Gross_sum"]] - tot[["Reinsurance_sum"]]))
+  schichten <- lapply(layer, function(k) {
+    m <- mat(k)
+    out <- matrix(0, nrow = length(labs), ncol = nc)
+    for (i in seq_along(labs)) {
+      sel <- which(orig == labs[i])
+      if (length(sel)) out[i, ] <- colSums(m[sel, , drop = FALSE])
+    }
+    colnames(out) <- jahre_alle
+    df <- data.frame(Anfalljahr = labs, out, check.names = FALSE)
+    names(df) <- c("Anfalljahr", jahre_alle)
+    df
+  })
+  names(schichten) <- layer
+  list(anfalljahr = anf, zahlungsjahr = zahl, kennzahlen = kenn, schichten = schichten)
+}
+
+.sicr_zerlegung <- function() {
+  dfs <- .sicr_zerlegung_dfs()
+  if (is.null(dfs)) return("null")
+  jdf <- function(d) paste0('{"labels":[', paste(vapply(as.character(d$Jahr), .sicr_jstr, ""), collapse = ","),
+    '],"brutto":[', paste(vapply(d$Brutto, .sicr_jnum, ""), collapse = ","),
+    '],"rv":[', paste(vapply(d$RV, .sicr_jnum, ""), collapse = ","),
+    '],"netto":[', paste(vapply(d$Netto, .sicr_jnum, ""), collapse = ","), ']}')
+  paste0('{"anfalljahr":', jdf(dfs$anfalljahr), ',"zahlungsjahr":', jdf(dfs$zahlungsjahr), '}')
+}
+
+.sicr_excel_vollstaendig <- function(protokoll_pfad = ".protokoll.txt") {
+  df <- .sicr_zerlegung_dfs()
+  if (is.null(df)) stop("Kein sim_result für die Excel-Datei.")
+  wb <- openxlsx2::wb_workbook()
+  wb <- openxlsx2::wb_add_worksheet(wb, "Kennzahlen")
+  wb <- openxlsx2::wb_add_data(wb, "Kennzahlen", df$kennzahlen, col_names = TRUE)
+  wb <- openxlsx2::wb_add_worksheet(wb, "Anfalljahr")
+  wb <- openxlsx2::wb_add_data(wb, "Anfalljahr", df$anfalljahr, col_names = TRUE)
+  wb <- openxlsx2::wb_add_worksheet(wb, "Zahlungsjahr")
+  wb <- openxlsx2::wb_add_data(wb, "Zahlungsjahr", df$zahlungsjahr, col_names = TRUE)
+  for (nm in names(df$schichten)) {
+    wb <- openxlsx2::wb_add_worksheet(wb, nm)
+    wb <- openxlsx2::wb_add_data(wb, nm, df$schichten[[nm]], col_names = TRUE)
+  }
+  zeilen <- if (file.exists(protokoll_pfad)) readLines(protokoll_pfad, warn = FALSE, encoding = "UTF-8") else character(0)
+  if (!length(zeilen)) zeilen <- ""
+  wb <- openxlsx2::wb_add_worksheet(wb, "Protokoll")
+  wb <- openxlsx2::wb_add_data(wb, "Protokoll", data.frame(Protokoll = zeilen), col_names = TRUE)
+  if (exists("sim_result", envir = globalenv(), inherits = FALSE) &&
+      exists("large_claims_list", envir = globalenv(), inherits = FALSE) &&
+      exists("extended_claims_data", envir = globalenv(), inherits = FALSE) &&
+      exists("history", envir = globalenv(), inherits = FALSE)) {
+    sr <- get("sim_result", envir = globalenv(), inherits = FALSE)
+    lcl <- get("large_claims_list", envir = globalenv(), inherits = FALSE)
+    ext <- get("extended_claims_data", envir = globalenv(), inherits = FALSE)
+    hist <- get("history", envir = globalenv(), inherits = FALSE)
+    g <- function(nm, fallback = NULL) if (exists(nm, envir = globalenv(), inherits = TRUE))
+      get(nm, envir = globalenv(), inherits = TRUE) else fallback
+    foy <- g("first_orig_year", min(lcl$Origin_year))
+    loy <- g("last_orig_year", max(lcl$Origin_year))
+    ind <- g("indices", sicrcpp::indices_xmpl)
+    rei <- g("reinsurance", sicrcpp::reinsurance_xmpl)
+    large <- tryCatch(sicrcpp::aggregate_large_claims_results(sim_result = sr,
+      large_claims_list = lcl, large_extended_claims_data = ext, history = hist,
+      reinsurance = rei, indices = ind, first_orig_year = foy, last_orig_year = loy),
+      error = function(e) NULL)
+    if (!is.null(large)) {
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE claims",
+        payments = large$large_claims_payments, reserved = large$large_claims_reserved)
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE annuities",
+        payments = large$large_known_annuities_payments, reserved = large$large_annuities_reserved)
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE future ann", payments = large$large_future_annuities_payments)
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE IBNR", payments = large$large_ibnr_payments)
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE ceded XL", payments = large$large_ceded_xl_payments)
+      wb <- sicrcpp::add_sicr_worksheet(wb, "LARGE ceded quota", payments = large$large_ceded_quota_payments)
+      wb <- tryCatch(sicrcpp::add_sicr_aggr_worksheet(wb, "LARGE gross total",
+        sheets_to_add = c("LARGE claims", "LARGE annuities", "LARGE future ann", "LARGE IBNR")),
+        error = function(e) wb)
+    }
+  }
+  openxlsx2::wb_save(wb, "ergebnis/sicr_vollstaendig.xlsx")
+  "OK"
+}
+`;
+
+// ---- Einstellungen -> Skript ----
+const rString = (s) => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+const parseSchwelle = (s) => {
+  const roh = s.trim().replace(/\./g, '').replace(/\s/g, '').replace(',', '.');
+  const w = Number(roh);
+  return roh !== '' && Number.isFinite(w) && Number.isInteger(w) && w >= 0 ? w : null;
+};
+const leseN = () => {
+  const roh = $('n').value.trim(), w = Number(roh);
+  if (roh !== '' && Number.isFinite(w) && Number.isInteger(w) && w >= 1 && w <= 100000) { zahlCache.n = w; return w; }
+  return zahlCache.n;
+};
+const leseSeed = () => {
+  const roh = $('seed').value.trim(), w = Number(roh);
+  if (roh !== '' && Number.isFinite(w) && Number.isInteger(w)) { zahlCache.seed = w; return w; }
+  return zahlCache.seed;
+};
+const leseSchwelle = () => {
+  const w = parseSchwelle($('schwelle').value);
+  if (w != null) zahlCache.schwelle = w;
+  return zahlCache.schwelle;
+};
+const leseJahrFeld = (id, key) => {
+  const roh = $(id).value.trim(), w = Number(roh);
+  if (roh !== '' && Number.isFinite(w) && Number.isInteger(w) && w >= 1800 && w <= 2200) {
+    zahlCache[key] = w;
+    return w;
+  }
+  return zahlCache[key];
+};
+const leseEinstellungen = () => {
+  const eingaben = {};
+  for (const def of EINGABEN) {
+    const name = $(def.id).value || null;
+    const info = name ? dateien.get(name) : null;
+    eingaben[def.key] = { name, semikolon: !!(info && info.semikolon) };
+  }
+  return {
+    n: leseN(), seed: leseSeed(), schwelle: leseSchwelle(),
+    rueckversicherung: $('rueckversicherung').checked, renten: $('renten').checked,
+    eingaben,
+    anfallVon: leseJahrFeld('anfall-von', 'anfallVon'),
+    anfallBis: leseJahrFeld('anfall-bis', 'anfallBis'),
+    poolVon: leseJahrFeld('pool-von', 'poolVon'),
+    poolBis: leseJahrFeld('pool-bis', 'poolBis')
+  };
+};
+const leserFuer = (name, semikolon) => /\.xlsx$/i.test(name)
+  ? `openxlsx2::read_xlsx(${rString('daten/' + name)})`
+  : `${semikolon ? 'read.csv2' : 'read.csv'}(${rString('daten/' + name)}, check.names = FALSE)`;
+const erzeugeSkript = (e) => {
+  let s = beispielText;
+  s = s.replace(/(\bsicr\(n = )\d+/, (_, a) => a + e.n);
+  s = s.replace(/(\bseed = )-?\d+/, (_, a) => a + e.seed);
+  s = s.replace(/(\bthreshold = )[0-9.]+/, (_, a) => a + e.schwelle);
+  s = s.replace(/(\bfirst_orig_year <- )\d+/, (_, a) => a + e.anfallVon);
+  s = s.replace(/(\blast_orig_year <- )\d+/, (_, a) => a + e.anfallBis);
+  s = s.replace(/(\byears_for_pools = )\d+:\d+/, (_, a) => a + `${e.poolVon}:${e.poolBis}`);
+  s = s.replace(/(\byears_for_ibnr_pools = )\d+:\d+/, (_, a) => a + `${e.poolVon}:${e.poolBis}`);
+  const laden = [];
+  for (const def of EINGABEN) {
+    const ausw = e.eingaben[def.key];
+    if (!ausw || !ausw.name) continue;
+    laden.push(`${def.key} <- ${leserFuer(ausw.name, ausw.semikolon)}`);
+    s = s.replace(new RegExp(`\\b${def.objekt}\\b`, 'g'), def.key);
+  }
+  if (laden.length) s = s.replace('library(sicrcpp)\n', `library(sicrcpp)\n${laden.join('\n')}\n`);
+  if (!e.rueckversicherung)
+    s = s.replace(/\breinsurance = (?:reinsurance_xmpl|reinsurance)\b/g, 'reinsurance = NULL');
+  if (!e.renten) {
+    for (const [name, objekt] of [['active_annuities', 'active_annuities_xmpl'],
+      ['age_shift', 'age_shift_xmpl'], ['mortality', 'mortality_xmpl']])
+      s = s.replace(new RegExp(`\\b${name} = (?:${objekt}|${name})\\b`, 'g'), `${name} = NULL`);
+  }
+  return s;
+};
+const richtwertAnzeigen = () => {
+  const n = zahlCache.n;
+  const sek = n * (gemesseneSekProReal ?? 0.028);
+  $('richtwert').textContent = `Richtwert: etwa ${dauerText(sek * 1000)} bei ${n.toLocaleString('de-DE')} Realisationen`
+    + (gemesseneSekProReal ? ' (nach Ihrem letzten Lauf)' : '');
+};
 
 // ---- Editor (CodeMirror, sonst Textfeld) ----
 let editor = null;
@@ -190,7 +1016,11 @@ if (window.CodeMirror) {
     tabSize: 2, viewportMargin: 50 });
 }
 const skript = () => editor ? editor.getValue() : $('skript').value;
-const skriptSetzen = (s) => { if (editor) editor.setValue(s); else $('skript').value = s; };
+let programmatisch = false;
+const skriptSetzen = (s) => {
+  programmatisch = true;
+  try { if (editor) editor.setValue(s); else $('skript').value = s; } finally { programmatisch = false; }
+};
 let markiert = null;
 const markieren = (zeile) => {
   if (markiert !== null && editor) editor.removeLineClass(markiert, 'background', 'zeile-fehler');
@@ -200,68 +1030,460 @@ const markieren = (zeile) => {
   editor.addLineClass(markiert, 'background', 'zeile-fehler');
   editor.scrollIntoView({ line: markiert, ch: 0 }, 80);
 };
-skriptSetzen((!auto && localStorage.getItem('sicr-skript')) || await beispiel());
-const merken = () => localStorage.setItem('sicr-skript', skript());
-if (editor) editor.on('change', merken); else $('skript').addEventListener('input', merken);
-$('beispiel').onclick = async () => { skriptSetzen(await beispiel()); localStorage.removeItem('sicr-skript'); markieren(null); };
-
-// ---- webR starten, in drei Schritten ----
-const SCHRITTE = 3;
-const schritt = (i, text) => {
-  status(`Start ${i}/${SCHRITTE}: ${text} …`);
-  $('startbalken').firstElementChild.style.width = `${(i - 1) / SCHRITTE * 100 + 8}%`;
+const EINSTELLUNGS_FELDER = [...EINGABEN.map((d) => d.id), 'n', 'seed', 'schwelle',
+  'rueckversicherung', 'renten', 'anfall-von', 'anfall-bis', 'pool-von', 'pool-bis', 'grafik-reserve'];
+const setzeCustom = (an, sichern = true) => {
+  custom = !!an;
+  if (custom) { if (sichern) localStorage.setItem('sicr-skript', skript()); }
+  else if (sichern) localStorage.removeItem('sicr-skript');
+  $('custom-hinweis').hidden = !custom;
+  for (const id of EINSTELLUNGS_FELDER) $(id).disabled = custom;
 };
-// Ausgabe kommt laufend über webR.read(); während eines Laufs geht sie an `empfaenger`.
-let empfaenger = null;
-let webR;
-const tStart = performance.now();
-try {
-  schritt(1, 'R wird geladen');
-  const base = new URL('webr/', location.href).href;
-  const { WebR } = await import(base + 'webr.mjs');
-  webR = new WebR({ baseUrl: base, repoUrl: new URL('repo/', location.href).href });
-  await webR.init();
-  (async () => { for (;;) { const m = await webR.read(); if (empfaenger) empfaenger(m); } })();
-  schritt(2, 'Pakete werden geladen');
-  // zip braucht openxlsx2 zum Speichern von Excel-Dateien, führt es aber nur unter Suggests.
-  await webR.installPackages(['sicrcpp', 'zip'], { quiet: true });
-  schritt(3, 'sicrcpp wird gestartet');
-  await webR.evalRVoid('suppressPackageStartupMessages(library(sicrcpp)); dir.create("daten", showWarnings = FALSE)');
-  $('startbalken').firstElementChild.style.width = '100%';
-  setTimeout(() => { $('startbalken').style.visibility = 'hidden'; }, 400);
-  status(`Bereit (Start in ${zeit(performance.now() - tStart)})`, 'ok');
-  $('los').disabled = false; $('hochladen').disabled = false; $('ablage').classList.remove('aus');
-} catch (e) {
-  $('startbalken').style.visibility = 'hidden';
-  status('webR konnte nicht starten', 'fehler');
-  log(String(e), 'fehler'); log('ERROR');
-  throw e;
+const erzeugeAusEinstellungen = () => {
+  if (custom) return;
+  skriptSetzen(erzeugeSkript(leseEinstellungen()));
+};
+const beiEdit = (change) => {
+  if (programmatisch) return;
+  if (change && change.origin === 'setValue') return;
+  setzeCustom(true, true);
+};
+if (editor) editor.on('change', (cm, change) => beiEdit(change));
+else $('skript').addEventListener('input', () => beiEdit(null));
+
+// Umbrechen im Editor, Standard an und im Browser gemerkt.
+const UMBRECHEN_KEY = 'sicr-umbrechen';
+let umbrechen = localStorage.getItem(UMBRECHEN_KEY) !== '0';
+const setzeUmbrechen = (an, speichern = true) => {
+  umbrechen = !!an;
+  if (editor) editor.setOption('lineWrapping', umbrechen);
+  else $('skript').wrap = umbrechen ? 'soft' : 'off';
+  const b = $('umbrechen');
+  b.classList.toggle('aktiv', umbrechen); b.setAttribute('aria-pressed', String(umbrechen));
+  if (speichern) localStorage.setItem(UMBRECHEN_KEY, umbrechen ? '1' : '0');
+};
+setzeUmbrechen(umbrechen, false);
+$('umbrechen').addEventListener('click', () => setzeUmbrechen(!umbrechen, true));
+
+// Skript speichern und öffnen.
+$('skript-speichern').onclick = () => {
+  const a = document.createElement('a'); a.download = 'skript.R';
+  a.href = URL.createObjectURL(new Blob([skript()], { type: 'text/plain;charset=utf-8' }));
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+$('skript-oeffnen').onclick = () => $('skript-datei').click();
+$('skript-datei').onchange = async (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  const text = await f.text();
+  skriptSetzen(text);
+  setzeCustom(true, true);
+  markieren(null);
+  ev.target.value = '';
+};
+
+const gespeichertesSkript = !auto ? localStorage.getItem('sicr-skript') : null;
+if (gespeichertesSkript != null) {
+  skriptSetzen(gespeichertesSkript);
+  setzeCustom(true, false);
+} else {
+  skriptSetzen(erzeugeSkript(leseEinstellungen()));
+  setzeCustom(false, false);
+}
+richtwertAnzeigen();
+
+const setzeEinstellungenStandard = () => {
+  for (const def of EINGABEN) $(def.id).value = '';
+  $('n').value = '100';
+  $('seed').value = '12345';
+  $('schwelle').value = '400000';
+  $('rueckversicherung').checked = true;
+  $('renten').checked = true;
+  $('grafik-reserve').checked = true;
+  $('anfall-von').value = '1989'; $('anfall-bis').value = '2023';
+  $('pool-von').value = '2014'; $('pool-bis').value = '2023';
+  zahlCache = { n: 100, seed: 12345, schwelle: 400000,
+    anfallVon: 1989, anfallBis: 2023, poolVon: 2014, poolBis: 2023 };
+  $('schwelle').value = zahlCache.schwelle.toLocaleString('de-DE');
+  $('spaltenpruefung').textContent = ''; $('spaltenpruefung').className = 'feld-hinweis';
+  for (const info of dateien.values()) info.pruefungen = [];
+  aktualisiereEigenHinweis();
+  aktualisiereSpaltenWarnung();
+  richtwertAnzeigen();
+};
+$('beispiel').onclick = () => {
+  setzeEinstellungenStandard();
+  setzeCustom(false);
+  skriptSetzen(erzeugeSkript(leseEinstellungen()));
+  markieren(null);
+  zeigeDateien();
+};
+$('neu-erzeugen').onclick = () => {
+  setzeCustom(false);
+  skriptSetzen(erzeugeSkript(leseEinstellungen()));
+  markieren(null);
+};
+$('n').addEventListener('input', () => {
+  const roh = $('n').value.trim(), w = Number(roh);
+  if (roh !== '' && Number.isFinite(w) && Number.isInteger(w) && w >= 1 && w <= 100000) {
+    zahlCache.n = w;
+    if (!custom) erzeugeAusEinstellungen();
+    richtwertAnzeigen();
+  }
+});
+$('n').addEventListener('blur', () => { $('n').value = String(leseN()); richtwertAnzeigen(); });
+$('seed').addEventListener('input', () => {
+  const roh = $('seed').value.trim(), w = Number(roh);
+  if (roh !== '' && Number.isFinite(w) && Number.isInteger(w)) {
+    zahlCache.seed = w;
+    if (!custom) erzeugeAusEinstellungen();
+  }
+});
+$('seed').addEventListener('blur', () => { $('seed').value = String(leseSeed()); });
+$('schwelle').addEventListener('focus', () => { $('schwelle').value = String(leseSchwelle()); });
+$('schwelle').addEventListener('input', () => {
+  const w = parseSchwelle($('schwelle').value);
+  if (w != null) { zahlCache.schwelle = w; if (!custom) erzeugeAusEinstellungen(); }
+});
+$('schwelle').addEventListener('blur', () => {
+  $('schwelle').value = leseSchwelle().toLocaleString('de-DE');
+});
+$('rueckversicherung').addEventListener('change', () => { if (!custom) erzeugeAusEinstellungen(); });
+$('renten').addEventListener('change', () => { if (!custom) erzeugeAusEinstellungen(); });
+for (const [id, key] of [['anfall-von', 'anfallVon'], ['anfall-bis', 'anfallBis'],
+  ['pool-von', 'poolVon'], ['pool-bis', 'poolBis']]) {
+  $(id).addEventListener('input', () => {
+    const roh = $(id).value.trim(), w = Number(roh);
+    if (roh !== '' && Number.isFinite(w) && Number.isInteger(w) && w >= 1800 && w <= 2200) {
+      zahlCache[key] = w;
+      if (!custom) erzeugeAusEinstellungen();
+    }
+  });
+  $(id).addEventListener('blur', () => { $(id).value = String(leseJahrFeld(id, key)); });
 }
 
 // ---- Dateien: auswählen oder hineinziehen ----
-const dateien = new Map();
-const zeigeDateien = () => {
-  $('dateien').textContent = '';
-  for (const [name, bytes] of [...dateien].sort()) {
-    const li = document.createElement('li');
-    const n = document.createElement('span'); n.className = 'name'; n.textContent = 'daten/' + name; n.title = n.textContent;
-    const g = document.createElement('span'); g.className = 'groesse'; g.textContent = groesse(bytes);
-    const x = document.createElement('button'); x.className = 'weg'; x.textContent = '×'; x.title = 'Entfernen';
-    x.onclick = async () => {
-      await webR.evalRVoid('unlink(file.path("daten", f))', { env: { f: name } });
-      dateien.delete(name); zeigeDateien();
-    };
-    li.append(n, g, x); $('dateien').append(li);
+const aktualisiereEingabeOptionen = () => {
+  for (const def of EINGABEN) {
+    const sel = $(def.id);
+    const alt = sel.value;
+    sel.textContent = '';
+    const opt = document.createElement('option');
+    opt.value = ''; opt.textContent = 'Beispieldaten';
+    sel.append(opt);
+    for (const name of [...dateien.keys()].sort()) {
+      const o = document.createElement('option'); o.value = name; o.textContent = name; sel.append(o);
+    }
+    sel.value = [...sel.options].some((o) => o.value === alt) ? alt : '';
   }
 };
-const hinzufuegen = async (liste) => {
-  for (const f of liste) {
-    await webR.FS.writeFile(`${HOME}/daten/${f.name}`, new Uint8Array(await f.arrayBuffer()));
-    dateien.set(f.name, f.size);
+const aktualisiereEigenHinweis = () => {
+  const eigene = EINGABEN.filter((def) => $(def.id).value);
+  const beispiel = EINGABEN.filter((def) => !$(def.id).value);
+  const box = $('eigen-hinweis');
+  if (eigene.length > 0 && beispiel.length > 0) {
+    box.textContent = 'Noch Beispieldaten: ' + beispiel.map((d) => d.label).join(', ');
+    box.hidden = false;
+  } else {
+    box.textContent = ''; box.hidden = true;
   }
-  zeigeDateien();
+};
+const zeigeDateien = () => {
+  const tbody = $('dateien');
+  tbody.textContent = '';
+  for (const [name, info] of [...dateien].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const tr = document.createElement('tr');
+    const tdN = document.createElement('td'); tdN.textContent = name; tdN.title = 'daten/' + name;
+    if (info.wiederhergestellt) {
+      const w = document.createElement('span'); w.className = 'wiederhergestellt';
+      w.textContent = ' (aus letzter Sitzung wiederhergestellt)'; tdN.append(w);
+    }
+    const tdG = document.createElement('td'); tdG.className = 'groesse'; tdG.textContent = groesse(info.groesse);
+    const tdZ = document.createElement('td'); tdZ.className = 'groesse';
+    tdZ.textContent = info.rows != null ? info.rows.toLocaleString('de-DE') : '…';
+    const tdS = document.createElement('td'); tdS.className = 'groesse';
+    tdS.textContent = info.cols != null ? String(info.cols) : '…';
+    const tdT = document.createElement('td');
+    tdT.textContent = info.sep || (info.semikolon ? ';' : ',');
+    const tdX = document.createElement('td'); tdX.style.width = '28px';
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'weg'; x.textContent = '×'; x.title = 'Entfernen';
+    x.onclick = async () => {
+      if (webR) {
+        try { await webR.evalRVoid('unlink(file.path("daten", f))', { env: { f: name } }); } catch {}
+      }
+      dateien.delete(name);
+      try { await idbLoeschen(name); } catch {}
+      let geaendert = false;
+      for (const def of EINGABEN) {
+        if ($(def.id).value === name) { $(def.id).value = ''; geaendert = true; }
+      }
+      zeigeDateien(); aktualisiereEigenHinweis();
+      if (geaendert) {
+        if (!custom) erzeugeAusEinstellungen();
+        await pruefeEingaben();
+      }
+    };
+    tdX.append(x); tr.append(tdN, tdG, tdZ, tdS, tdT, tdX); tbody.append(tr);
+    if (info.pruefungen && info.pruefungen.length) {
+      const dtr = document.createElement('tr'); dtr.className = 'datei-details';
+      const td = document.createElement('td'); td.colSpan = 6;
+      for (const p of info.pruefungen) {
+        const z = document.createElement('div');
+        z.className = 'datei-pruefzeile ' + (p.ok ? 'ok' : 'fehler');
+        if (p.fehler) {
+          z.textContent = `${p.label}: Datei konnte nicht gelesen werden: ${p.fehler}`;
+        } else if (p.ok) {
+          z.textContent = `${p.label}: Spalten OK`;
+        } else {
+          const teile = [];
+          if (p.fehlend) teile.push('Fehlt: ' + p.fehlend);
+          if (p.extra) teile.push('Zusätzlich: ' + p.extra);
+          z.textContent = `${p.label}: ` + (teile.join(' · ') || 'Spalten passen nicht.');
+        }
+        if (p.defKey === 'claims_data' && p.von && p.bis) {
+          const span = document.createElement('span');
+          span.textContent = `Anfalljahr: ${p.von}–${p.bis}`;
+          const knopf = document.createElement('button'); knopf.type = 'button'; knopf.className = 'link';
+          knopf.textContent = 'In Anfalljahr von/bis übernehmen';
+          knopf.onclick = () => {
+            $('anfall-von').value = p.von; $('anfall-bis').value = p.bis;
+            zahlCache.anfallVon = Number(p.von); zahlCache.anfallBis = Number(p.bis);
+            if (!custom) erzeugeAusEinstellungen();
+          };
+          z.append(' · ', span, ' ', knopf);
+        }
+        td.append(z);
+        if (p.plausi) {
+          if (p.plausi.ok) {
+            const zp = document.createElement('div');
+            zp.className = 'datei-pruefzeile ok';
+            zp.textContent = `${p.label}: Plausibilität OK`;
+            td.append(zp);
+          } else {
+            for (const f of p.plausi.findings || ['Plausibilität: Auffälligkeiten']) {
+              const zp = document.createElement('div');
+              zp.className = 'datei-pruefzeile warn';
+              zp.textContent = `${p.label}: Plausibilität – ${f}`;
+              td.append(zp);
+            }
+          }
+        }
+      }
+      dtr.append(td); tbody.append(dtr);
+    }
+  }
+  aktualisiereEingabeOptionen();
+};
+const zeigeSpaltenpruefung = () => {
+  const name = $('schadendaten').value;
+  const box = $('spaltenpruefung');
+  const info = name ? dateien.get(name) : null;
+  const p = info && info.pruefungen ? info.pruefungen.find((x) => x.defKey === 'claims_data') : null;
+  if (!name) { box.textContent = ''; box.className = 'feld-hinweis'; return; }
+  if (!p) { box.textContent = 'Spalten werden geprüft …'; box.className = 'feld-hinweis'; return; }
+  if (p.fehler) {
+    box.textContent = 'Datei konnte nicht gelesen werden: ' + p.fehler;
+    box.className = 'feld-hinweis fehler';
+  } else if (p.ok) {
+    box.textContent = 'OK – Spalten passen zu claims_data_xmpl.';
+    box.className = 'feld-hinweis ok';
+  } else {
+    const teile = [];
+    if (p.fehlend) teile.push('Fehlt: ' + p.fehlend);
+    if (p.extra) teile.push('Zusätzlich: ' + p.extra);
+    box.textContent = teile.join(' · ') || 'Spalten passen nicht zu claims_data_xmpl.';
+    box.className = 'feld-hinweis fehler';
+  }
+};
+let pruefToken = 0;
+const aktualisiereSpaltenWarnung = () => {
+  const fehlend = [], plausi = [];
+  for (const info of dateien.values()) {
+    for (const p of (info.pruefungen || [])) {
+      if (!p.ok && !p.fehler && p.fehlend) fehlend.push(p.label);
+      if (p.plausi && !p.plausi.ok) plausi.push(p.label);
+    }
+  }
+  const teile = [];
+  if (fehlend.length) teile.push(`Warnung: Fehlende Spalten bei ${fehlend.join(', ')}`);
+  if (plausi.length) teile.push('Warnung: Plausibilität');
+  const neu = teile.join(' · ');
+  const vorher = statusWarnung;
+  statusWarnung = neu;
+  if (neu !== vorher) {
+    if (neu) {
+      if (!laeuft) status(neu, 'warn'); else status(...statusBasis);
+    } else if (!laeuft && /^Warnung:/.test(statusBasis[0])) {
+      status('Bereit', 'ok');
+    } else {
+      status(...statusBasis);
+    }
+  }
+};
+const pruefeEingaben = async () => {
+  const token = ++pruefToken;
+  for (const info of dateien.values()) info.pruefungen = [];
+  const auftraege = [];
+  for (const def of EINGABEN) {
+    const name = $(def.id).value;
+    if (name && dateien.has(name)) auftraege.push({ def, name });
+  }
+  if (auftraege.length && webR) {
+    const e = leseEinstellungen();
+    const idxName = $('indizes').value;
+    const indicesPfad = idxName && dateien.has(idxName) ? 'daten/' + idxName : '';
+    for (const { def, name } of auftraege) {
+      let p;
+      try {
+        const roh = await webR.evalRString('.sicr_pruefe_eingabe(f, o)',
+          { env: { f: 'daten/' + name, o: def.objekt }, captureStreams: false });
+        if (token !== pruefToken) return;
+        const [code, fehlend, extra, von, bis, fehler] = roh.split('\t');
+        p = { defKey: def.key, label: def.label, objekt: def.objekt, ok: code === 'OK',
+          fehlend: fehlend || '', extra: extra || '', von: von || '', bis: bis || '', fehler: fehler || '' };
+      } catch (e) {
+        if (token !== pruefToken) return;
+        p = { defKey: def.key, label: def.label, objekt: def.objekt, ok: false,
+          fehlend: '', extra: '', von: '', bis: '', fehler: String(e) };
+      }
+      try {
+        const rohP = await webR.evalRString('.sicr_plausi(f, o, a, b, ip)',
+          { env: { f: 'daten/' + name, o: def.objekt, a: e.anfallVon, b: e.anfallBis, ip: indicesPfad },
+            captureStreams: false });
+        if (token !== pruefToken) return;
+        p.plausi = JSON.parse(rohP);
+      } catch (err) {
+        if (token !== pruefToken) return;
+        p.plausi = { ok: false, findings: ['Prüfung fehlgeschlagen: ' + String(err)] };
+      }
+      const info = dateien.get(name);
+      if (info) { info.pruefungen ??= []; info.pruefungen.push(p); }
+    }
+  }
+  if (token !== pruefToken) return;
+  zeigeDateien(); zeigeSpaltenpruefung(); aktualisiereSpaltenWarnung();
+};
+for (const def of EINGABEN) {
+  $(def.id).addEventListener('change', async () => {
+    aktualisiereEigenHinweis();
+    if (!custom) erzeugeAusEinstellungen();
+    await pruefeEingaben();
+  });
+}
+const ladeDateiInfo = async (name) => {
+  const info = dateien.get(name); if (!info || !webR) return;
+  try {
+    const roh = await webR.evalRString('.sicr_datei_info(f)',
+      { env: { f: 'daten/' + name }, captureStreams: false });
+    const [rows, cols, sep, fehler] = roh.split('\t');
+    if (rows === 'ERR') info.infoFehler = fehler || 'unbekannter Fehler';
+    else { info.rows = Number(rows); info.cols = Number(cols); info.sep = sep; }
+  } catch (e) { info.infoFehler = String(e); }
+};
+
+// ---- IndexedDB: Dateien nur auf Wunsch in diesem Browser merken ----
+const DB_NAME = 'sicr-offline-dateien';
+const MERKEN_KEY = 'sicr-dateien-merken';
+const merkenBox = $('dateien-merken');
+const dbOeffnen = () => new Promise((ok, nein) => {
+  const req = indexedDB.open(DB_NAME, 1);
+  req.onupgradeneeded = () => {
+    if (!req.result.objectStoreNames.contains('dateien')) req.result.createObjectStore('dateien', { keyPath: 'name' });
+  };
+  req.onsuccess = () => ok(req.result); req.onerror = () => nein(req.error);
+});
+const idbAktion = async (modus, fn) => {
+  const db = await dbOeffnen();
+  try {
+    return await new Promise((ok, nein) => {
+      const tx = db.transaction('dateien', modus);
+      const req = fn(tx.objectStore('dateien'));
+      let ergebnis;
+      if (req) req.onsuccess = () => { ergebnis = req.result; };
+      tx.oncomplete = () => ok(ergebnis);
+      tx.onerror = () => nein(tx.error); tx.onabort = () => nein(tx.error);
+    });
+  } finally { db.close(); }
+};
+const idbSpeichern = (name, info) => idbAktion('readwrite', (s) => s.put({
+  name, bytes: info.bytes, groesse: info.groesse, semikolon: !!info.semikolon }));
+const idbLoeschen = (name) => idbAktion('readwrite', (s) => s.delete(name));
+const idbAllesLoeschen = () => idbAktion('readwrite', (s) => s.clear());
+const idbAlle = async () => {
+  const db = await dbOeffnen();
+  try {
+    return await new Promise((ok, nein) => {
+      const tx = db.transaction('dateien', 'readonly');
+      const req = tx.objectStore('dateien').getAll();
+      req.onsuccess = () => ok(req.result || []); req.onerror = () => nein(req.error);
+    });
+  } finally { db.close(); }
+};
+const aktualisiereMerkenHinweis = () => {
+  $('daten-persist-hinweis').textContent = merkenBox.checked
+    ? 'Dateien werden in diesem Browser gemerkt.'
+    : 'Hochgeladene Dateien gehen beim Neuladen verloren.';
+};
+merkenBox.checked = localStorage.getItem(MERKEN_KEY) === '1';
+aktualisiereMerkenHinweis();
+merkenBox.addEventListener('change', async () => {
+  localStorage.setItem(MERKEN_KEY, merkenBox.checked ? '1' : '0');
+  aktualisiereMerkenHinweis();
+  try {
+    if (merkenBox.checked) {
+      for (const [name, info] of dateien) await idbSpeichern(name, info);
+    } else {
+      await idbAllesLoeschen();
+    }
+  } catch {}
+});
+$('gemerkte-loeschen').onclick = async () => {
+  try { await idbAllesLoeschen(); } catch {}
+};
+const stelleGemerkteDateienHer = async () => {
+  if (!merkenBox.checked) return;
+  let gespeichert = [];
+  try { gespeichert = await idbAlle(); } catch { return; }
+  for (const e of gespeichert) {
+    const bytes = e.bytes instanceof Uint8Array ? e.bytes : new Uint8Array(e.bytes);
+    await webR.FS.writeFile(`${HOME}/daten/${e.name}`, bytes);
+    dateien.set(e.name, { groesse: e.groesse ?? bytes.byteLength, semikolon: !!e.semikolon,
+      bytes, wiederhergestellt: true, pruefungen: [] });
+    await ladeDateiInfo(e.name);
+  }
+  zeigeDateien(); aktualisiereEigenHinweis();
+};
+
+const hinzufuegen = async (liste) => {
+  if (!webR) return;
+  let geaendert = false;
+  for (const f of liste) {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    let semikolon = false;
+    if (/\.csv$/i.test(f.name)) {
+      const text = new TextDecoder('utf-8').decode(bytes.subarray(0, 4096));
+      const erste = text.split(/\r?\n/, 1)[0] || '';
+      semikolon = erste.includes(';');
+    }
+    await webR.FS.writeFile(`${HOME}/daten/${f.name}`, bytes);
+    const info = { groesse: f.size, semikolon, bytes, pruefungen: [] };
+    dateien.set(f.name, info);
+    await ladeDateiInfo(f.name);
+    try {
+      if (merkenBox.checked) await idbSpeichern(f.name, info);
+      else await idbLoeschen(f.name);
+    } catch {}
+    geaendert = true;
+  }
+  if (geaendert) {
+    zeigeDateien(); aktualisiereEigenHinweis();
+    if (!custom) erzeugeAusEinstellungen();
+    await pruefeEingaben();
+  }
 };
 $('hochladen').onchange = async (ev) => { await hinzufuegen(ev.target.files); ev.target.value = ''; };
+$('dateien-hinzufuegen').onclick = () => $('hochladen').click();
+$('ablage').onclick = () => { if (!webR) return; $('hochladen').click(); };
 let ziehTiefe = 0;
 document.addEventListener('dragenter', (e) => { e.preventDefault(); if (++ziehTiefe === 1) document.body.classList.add('ziehen'); });
 document.addEventListener('dragleave', () => { if (--ziehTiefe <= 0) { ziehTiefe = 0; document.body.classList.remove('ziehen'); } });
@@ -270,6 +1492,108 @@ document.addEventListener('drop', (e) => {
   e.preventDefault(); ziehTiefe = 0; document.body.classList.remove('ziehen');
   if (!$('hochladen').disabled && e.dataTransfer.files.length) hinzufuegen(e.dataTransfer.files);
 });
+
+// ---- webR starten, in drei Schritten ----
+const SCHRITTE = 3;
+const schritt = (i, text) => {
+  status(`Start ${i}/${SCHRITTE}: ${text} …`);
+  $('startbalken').firstElementChild.style.width = `${(i - 1) / SCHRITTE * 100 + 8}%`;
+};
+const setzeLosKnopf = (an) => {
+  const b = $('los');
+  if (an) {
+    b.innerHTML = 'Stopp';
+    b.title = 'Lauf abbrechen';
+    b.disabled = false;
+  } else {
+    b.innerHTML = '<svg class="play" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0 L10 6 L0 12 Z" fill="currentColor"/></svg>Berechnen';
+    b.title = /Mac/.test(navigator.platform) ? 'Skript berechnen (⌘+Enter)' : 'Skript berechnen (Strg+Enter)';
+    b.disabled = !webRReady || laeuft || webRStart;
+  }
+};
+const warte = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const starteWebR = async ({ neustart = false } = {}) => {
+  const generation = ++webRGeneration;
+  webRStart = true; webRReady = false;
+  try {
+    if (neustart) status('webR wird neu gestartet …', 'laeuft'); else schritt(1, 'R wird geladen');
+    const base = new URL('webr/', location.href).href;
+    const { WebR } = await import(base + 'webr.mjs');
+    const neu = new WebR({ baseUrl: base, repoUrl: new URL('repo/', location.href).href });
+    await neu.init();
+    if (generation !== webRGeneration) { try { neu.close(); } catch {} return; }
+    webR = neu;
+    (async () => {
+      try {
+        for (;;) {
+          const m = await neu.read();
+          if (generation !== webRGeneration || m.type === 'closed') return;
+          if (empfaenger) empfaenger(m);
+        }
+      } catch {}
+    })();
+    if (neustart) status('Pakete werden geladen …', 'laeuft'); else schritt(2, 'Pakete werden geladen');
+    // zip braucht openxlsx2 zum Speichern von Excel-Dateien, führt es aber nur unter Suggests.
+    await neu.installPackages(['sicrcpp', 'zip'], { quiet: true });
+    if (generation !== webRGeneration) return;
+    if (neustart) status('sicrcpp wird gestartet …', 'laeuft'); else schritt(3, 'sicrcpp wird gestartet');
+    await neu.evalRVoid('suppressPackageStartupMessages(library(sicrcpp)); dir.create("daten", showWarnings = FALSE)');
+    await neu.evalRVoid(R_HELFER);
+    for (const [name, info] of dateien) {
+      if (info.bytes) await neu.FS.writeFile(`${HOME}/daten/${name}`, info.bytes);
+    }
+    if (!neustart) await stelleGemerkteDateienHer();
+    if (generation === webRGeneration) webRReady = true;
+  } finally {
+    if (generation === webRGeneration) webRStart = false;
+  }
+};
+const stoppen = async () => {
+  if (!laeuft || abbruchId === aktiveLaufId) return;
+  const meineId = aktiveLaufId;
+  const t0 = laufT0;
+  abbruchId = meineId;
+  try { webR.interrupt(); } catch {}
+  const start = performance.now();
+  while (laeuft && aktiveLaufId === meineId && performance.now() - start < 3000) await warte(50);
+  if (!laeuft || aktiveLaufId !== meineId) return;
+  // Der Interrupt hat nicht gereicht: alte webR-Instanz schließen und frisch starten.
+  aktiveLaufId = 0; laeuft = false; abbruchId = 0;
+  webRReady = false;
+  $('los').disabled = true;
+  $('lauf').classList.remove('an');
+  empfaenger = null;
+  const alt = webR;
+  try { alt.close(); } catch {}
+  const dauer = performance.now() - t0;
+  status(`Abgebrochen nach ${dauerText(dauer)}`, 'fehler');
+  log(`Abgebrochen nach ${dauerText(dauer)}`, 'meldung');
+  zeigeLeerErgebnis('Abgebrochen.');
+  try {
+    await starteWebR({ neustart: true });
+  } catch (e) {
+    log('Neustart fehlgeschlagen: ' + e, 'fehler');
+  } finally {
+    webRStart = false;
+    setzeLosKnopf(false);
+    status(`Abgebrochen nach ${dauerText(dauer)}`, 'fehler');
+  }
+};
+const tStart = performance.now();
+try {
+  await starteWebR();
+  $('startbalken').firstElementChild.style.width = '100%';
+  setTimeout(() => { $('startbalken').style.visibility = 'hidden'; }, 400);
+  status(`Bereit (Start in ${dauerText(performance.now() - tStart)})`, 'ok');
+  setzeLosKnopf(false);
+  $('hochladen').disabled = false;
+  $('dateien-hinzufuegen').disabled = false; $('ablage').classList.remove('aus');
+} catch (e) {
+  $('startbalken').style.visibility = 'hidden';
+  status('webR konnte nicht starten', 'fehler');
+  log(String(e), 'fehler'); log('ERROR');
+  throw e;
+}
 
 // ---- Fehler in einfachem Deutsch; die Originalmeldung steht darunter ----
 const deutsch = (m) => {
@@ -291,7 +1615,7 @@ const fortschritt = (teil) => {
   const [i, n] = [Number(m[1]), Number(m[2])];
   $('lauf').classList.add('an');
   $('laufbalken').firstElementChild.style.width = `${i / n * 100}%`;
-  $('laufinfo').textContent = `sicr(): ${i.toLocaleString('de-DE')} von ${n.toLocaleString('de-DE')} Realisierungen`
+  $('laufinfo').textContent = `${i.toLocaleString('de-DE')} von ${n.toLocaleString('de-DE')} Realisierungen`
     + (m[4] && i < n ? ` · noch etwa ${m[4]}` : '');
   const f = window.__fortschritt, jetzt = performance.now();
   f.meldungen++; f.letzte = `${i}/${n}`; f.erste_ms ??= jetzt; f.letzte_ms = jetzt;
@@ -312,6 +1636,8 @@ const ENDE = '\u0001ende\u0001';
 // Das Skript läuft Ausdruck für Ausdruck wie source(echo = TRUE), damit ein Fehler seine Zeile kennt.
 const LAUF = `local({
   unlink("ergebnis", recursive = TRUE); dir.create("ergebnis")
+  for (nm in c("sim_result", "large_claims_list"))
+    if (exists(nm, envir = globalenv(), inherits = FALSE)) rm(list = nm, envir = globalenv())
   c0 <- sicrcpp:::.sicr_engine_stats$cpp
   fehler <- NULL; zeile <- NA_integer_
   aus <- tryCatch(parse(".skript.R", keep.source = TRUE, encoding = "UTF-8"), error = function(e) e)
@@ -342,26 +1668,565 @@ const LAUF = `local({
   erg
 })`;
 
-let laeuft = false;
+const fmt2 = (x) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x);
+const KENNZAHLEN = [
+  ['brutto', 'Brutto gesamt', 0],
+  ['rv', 'Rückversicherung gesamt', 1],
+  ['schaden', 'Schadenzahlungen', 2],
+  ['renten-aktiv', 'Laufende Renten', 3],
+  ['renten-kuenftig', 'Künftige Renten', 4],
+  ['xl', 'XL', 5],
+  ['quote', 'Quote', 6]
+];
+let letzteKennzahlenListe = [];
+let letzteZerlegung = null;
+let letzterLauf = null;
+const kennzahlenListe = (daten) => {
+  const liste = KENNZAHLEN.map(([key, label, i]) => ({ key, label, wert: daten.totals[i] }));
+  if (Number.isFinite(daten.known) && Number.isFinite(daten.ibnr)) {
+    liste.push({ key: 'bekannt', label: 'Bekannte Schäden', wert: daten.known });
+    liste.push({ key: 'ibnr', label: 'IBNR', wert: daten.ibnr });
+  }
+  liste.push({ key: 'netto', label: 'Netto', wert: daten.totals[0] - daten.totals[1] });
+  return liste;
+};
+const zeigeLeerErgebnis = (text) => {
+  $('ergebnis-fehler').hidden = true;
+  $('ergebnis-kennzahlen').hidden = true;
+  $('ergebnis-leer').textContent = text; $('ergebnis-leer').hidden = false;
+};
+const setzeErgebnisAnsicht = (name) => {
+  for (const b of document.querySelectorAll('#ergebnis-wahl .ansicht-knopf')) {
+    const aktiv = b.dataset.ansicht === name;
+    b.classList.toggle('aktiv', aktiv); b.setAttribute('aria-pressed', String(aktiv));
+  }
+  $('ansicht-gesamt').hidden = name !== 'gesamt';
+  $('ansicht-anfalljahr').hidden = name !== 'anfalljahr';
+  $('ansicht-zahlungsjahr').hidden = name !== 'zahlungsjahr';
+};
+const zeichneZahlungsChart = (d) => {
+  const box = $('zahlungsjahr-chart'); box.textContent = '';
+  if (!d || !Array.isArray(d.labels)) return;
+  const n = d.labels.length - (d.labels[d.labels.length - 1] === 'Summe' ? 1 : 0);
+  if (n < 1) return;
+  const labels = d.labels.slice(0, n), werte = d.netto.slice(0, n);
+  const gap = n > 30 ? 2 : 4, padL = 44, padR = 8, padT = 10, padB = 26, h = 150;
+  // Breite so wählen, dass übliche 75 Jahre ohne Scrollen in die rechte Spalte passen.
+  const b = Math.max(2, Math.min(14, Math.floor((660 - padL - padR + gap) / n) - gap));
+  const w = Math.max(320, padL + padR + n * (b + gap));
+  const min = Math.min(0, ...werte), max = Math.max(0, ...werte), span = (max - min) || 1;
+  const y = (v) => padT + (max - v) / span * (h - padT - padB);
+  const nullY = y(0), ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', w); svg.setAttribute('height', h);
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Netto nach Zahlungsjahr');
+  const linie = document.createElementNS(ns, 'line');
+  linie.setAttribute('x1', padL); linie.setAttribute('x2', w - padR);
+  linie.setAttribute('y1', nullY); linie.setAttribute('y2', nullY);
+  linie.setAttribute('stroke', '#8b949e'); linie.setAttribute('stroke-width', '1');
+  svg.append(linie);
+  for (let i = 0; i < n; i++) {
+    const v = werte[i], yi = y(v);
+    const top = Math.min(yi, nullY), hoehe = Math.max(Math.abs(yi - nullY), v === 0 ? 0 : 1);
+    const r = document.createElementNS(ns, 'rect');
+    r.setAttribute('class', 'netto-balken');
+    r.setAttribute('x', padL + i * (b + gap)); r.setAttribute('y', top);
+    r.setAttribute('width', b); r.setAttribute('height', hoehe);
+    r.setAttribute('fill', v < 0 ? '#cf222e' : '#0969da');
+    const t = document.createElementNS(ns, 'title');
+    t.textContent = `${labels[i]}: ${fmt2(v)}`;
+    r.append(t); svg.append(r);
+  }
+  const step = Math.max(1, Math.ceil(n / 8));
+  for (let i = 0; i < n; i++) {
+    if (i % step !== 0 && i !== n - 1) continue;
+    const tx = document.createElementNS(ns, 'text');
+    tx.setAttribute('x', padL + i * (b + gap) + b / 2);
+    tx.setAttribute('y', h - 8); tx.setAttribute('text-anchor', 'middle');
+    tx.setAttribute('font-size', '9'); tx.setAttribute('fill', '#6b7280');
+    tx.textContent = labels[i]; svg.append(tx);
+  }
+  box.append(svg);
+};
+const zeigeZerlegung = (z) => {
+  letzteZerlegung = z;
+  for (const [key, bodyId] of [['anfalljahr', 'anfalljahr-body'], ['zahlungsjahr', 'zahlungsjahr-body']]) {
+    const tbody = $(bodyId); tbody.textContent = '';
+    const d = z && z[key];
+    if (!d) continue;
+    for (let i = 0; i < d.labels.length; i++) {
+      const label = d.labels[i], summe = label === 'Summe';
+      const tr = document.createElement('tr');
+      if (summe) tr.className = 'summe';
+      tr.dataset.label = label;
+      tr.dataset.brutto = String(d.brutto[i]); tr.dataset.rv = String(d.rv[i]); tr.dataset.netto = String(d.netto[i]);
+      const th = document.createElement('th'); th.scope = 'row'; th.textContent = label;
+      const td1 = document.createElement('td'); td1.className = 'zahl'; td1.textContent = fmt2(d.brutto[i]);
+      const td2 = document.createElement('td'); td2.className = 'zahl'; td2.textContent = fmt2(d.rv[i]);
+      const td3 = document.createElement('td'); td3.className = 'zahl'; td3.textContent = fmt2(d.netto[i]);
+      tr.append(th, td1, td2, td3); tbody.append(tr);
+    }
+  }
+  zeichneZahlungsChart(z && z.zahlungsjahr);
+  setzeErgebnisAnsicht('gesamt');
+};
+const zeigeKennzahlen = (daten) => {
+  const tbody = $('kennzahlen-body'); tbody.textContent = '';
+  const liste = kennzahlenListe(daten);
+  letzteKennzahlenListe = liste;
+  const zeile = (key, label, wert, fett = false) => {
+    const tr = document.createElement('tr'); tr.dataset.kennzahl = key; tr.dataset.wert = String(wert);
+    if (fett) tr.className = 'netto';
+    const th = document.createElement('th'); th.scope = 'row'; th.textContent = label;
+    const td = document.createElement('td'); td.className = 'zahl'; td.textContent = fmt2(wert);
+    tr.append(th, td); tbody.append(tr);
+  };
+  for (const k of liste) zeile(k.key, k.label, k.wert, k.key === 'netto');
+  $('ergebnis-fehler').hidden = true; $('ergebnis-leer').hidden = true; $('ergebnis-kennzahlen').hidden = false;
+  return liste;
+};
+const zeigeKeineKennzahlen = () => zeigeLeerErgebnis('Keine Kennzahlen: das Skript hat kein sim_result angelegt.');
+const zeigeFehlerErgebnis = (text) => {
+  $('ergebnis-kennzahlen').hidden = true; $('ergebnis-leer').hidden = true;
+  const box = $('ergebnis-fehler'); box.textContent = text; box.hidden = false;
+};
+document.querySelectorAll('#ergebnis-wahl .ansicht-knopf').forEach((b) => {
+  b.addEventListener('click', () => setzeErgebnisAnsicht(b.dataset.ansicht));
+});
+
+// ---- Verlauf: letzte Läufe im Browser, neueste zuerst; zwei wählbar für den Vergleich ----
+const VERLAUF_KEY = 'sicr-verlauf';
+let verlauf = [];
+try {
+  const roh = JSON.parse(localStorage.getItem(VERLAUF_KEY) || '[]');
+  if (Array.isArray(roh)) verlauf = roh;
+} catch {}
+let verlaufAuswahl = new Set();
+const speichereVerlauf = () => {
+  try { localStorage.setItem(VERLAUF_KEY, JSON.stringify(verlauf.slice(0, 50))); } catch {}
+};
+const eintragKennzahlen = (e) => {
+  if (Array.isArray(e.kennzahlen) && e.kennzahlen.length) return e.kennzahlen;
+  const arr = [];
+  if (Number.isFinite(Number(e.brutto))) arr.push({ key: 'brutto', label: 'Brutto gesamt', wert: Number(e.brutto) });
+  if (Number.isFinite(Number(e.netto))) arr.push({ key: 'netto', label: 'Netto', wert: Number(e.netto) });
+  return arr;
+};
+const eintragEinstellungen = (e) => (e.einstellungen && typeof e.einstellungen === 'object')
+  ? e.einstellungen : { n: e.n, seed: e.seed };
+const einstellungenDiffZeilen = (a, b) => {
+  const ea = eintragEinstellungen(a), eb = eintragEinstellungen(b);
+  const defs = [
+    ['n', 'Realisationen n'], ['seed', 'Seed'], ['schwelle', 'Großschadengrenze'],
+    ['anfallVon', 'Anfalljahr von'], ['anfallBis', 'Anfalljahr bis'],
+    ['poolVon', 'Jahre für Pools von'], ['poolBis', 'Jahre für Pools bis'],
+    ['rueckversicherung', 'Rückversicherung verwenden'], ['renten', 'Renten verwenden']
+  ];
+  const wertText = (key, v) => {
+    if (v == null) return '–';
+    if (key === 'rueckversicherung' || key === 'renten') return v ? 'ja' : 'nein';
+    return String(v);
+  };
+  const zeilen = [];
+  for (const [key, label] of defs) {
+    if (ea[key] !== eb[key]) zeilen.push([label, wertText(key, ea[key]), wertText(key, eb[key])]);
+  }
+  if (ea.grafik !== undefined && eb.grafik !== undefined && ea.grafik !== eb.grafik)
+    zeilen.push(['Grafik: Reserve vs. Best Estimate', ea.grafik ? 'ja' : 'nein', eb.grafik ? 'ja' : 'nein']);
+  const ia = ea.eingaben || {}, ib = eb.eingaben || {};
+  for (const def of EINGABEN) {
+    const va = ia[def.key] || 'Beispieldaten', vb = ib[def.key] || 'Beispieldaten';
+    if (va !== vb) zeilen.push([def.label, va, vb]);
+  }
+  return zeilen;
+};
+const aktualisiereVergleich = () => {
+  const box = $('vergleich'), tbody = $('vergleich-body'), ebox = $('vergleich-einstellungen');
+  tbody.textContent = ''; ebox.textContent = '';
+  const gewaehlt = [...verlaufAuswahl].filter((i) => i >= 0 && i < verlauf.length).map((i) => verlauf[i]);
+  if (gewaehlt.length !== 2) { box.hidden = true; return; }
+  const [a, b] = gewaehlt.sort((x, y) => String(x.zeit).localeCompare(String(y.zeit)));
+  const ka = eintragKennzahlen(a), kb = eintragKennzahlen(b);
+  const labels = [], keys = new Map();
+  for (const x of [...ka, ...kb]) {
+    if (!labels.includes(x.label)) labels.push(x.label);
+    if (!keys.has(x.label)) keys.set(x.label, x.key);
+  }
+  for (const label of labels) {
+    const da = ka.find((x) => x.label === label), db = kb.find((x) => x.label === label);
+    const va = da ? da.wert : NaN, vb = db ? db.wert : NaN;
+    const tr = document.createElement('tr'); tr.dataset.kennzahl = keys.get(label) || label;
+    tr.dataset.a = String(va); tr.dataset.b = String(vb);
+    if (label === 'Netto') tr.className = 'netto';
+    const th = document.createElement('th'); th.scope = 'row'; th.textContent = label;
+    const tdA = document.createElement('td'); tdA.className = 'zahl'; tdA.textContent = Number.isFinite(va) ? fmt2(va) : '–';
+    const tdB = document.createElement('td'); tdB.className = 'zahl'; tdB.textContent = Number.isFinite(vb) ? fmt2(vb) : '–';
+    const diff = Number.isFinite(va) && Number.isFinite(vb) ? vb - va : NaN;
+    const pct = Number.isFinite(diff) && va !== 0 ? diff / va * 100 : NaN;
+    tr.dataset.diff = String(diff);
+    const tdD = document.createElement('td'); tdD.className = 'zahl'; tdD.textContent = Number.isFinite(diff) ? fmt2(diff) : '–';
+    const tdP = document.createElement('td'); tdP.className = 'zahl';
+    tdP.textContent = Number.isFinite(pct) ? `${fmt2(pct)} %` : '–';
+    tr.append(th, tdA, tdB, tdD, tdP); tbody.append(tr);
+  }
+  const diffs = einstellungenDiffZeilen(a, b);
+  if (diffs.length) {
+    const titel = document.createElement('p'); titel.className = 'hinweis';
+    titel.textContent = 'Abweichende Einstellungen';
+    const table = document.createElement('table'); table.className = 'dateitabelle';
+    const thead = document.createElement('thead');
+    const htr = document.createElement('tr');
+    for (const t of ['Einstellung', 'Lauf A', 'Lauf B']) {
+      const th = document.createElement('th'); th.textContent = t; htr.append(th);
+    }
+    thead.append(htr); table.append(thead);
+    const tb = document.createElement('tbody');
+    for (const [label, va, vb] of diffs) {
+      const tr = document.createElement('tr');
+      for (const t of [label, va, vb]) { const td = document.createElement('td'); td.textContent = t; tr.append(td); }
+      tb.append(tr);
+    }
+    table.append(tb); ebox.append(titel, table);
+  }
+  box.hidden = false;
+};
+const zeigeVerlauf = () => {
+  const tbody = $('verlauf-body'); tbody.textContent = '';
+  verlauf.slice(0, 50).forEach((e, i) => {
+    const tr = document.createElement('tr');
+    tr.dataset.n = String(e.n); tr.dataset.netto = String(e.netto); tr.dataset.zeit = String(e.zeit || '');
+    const tdW = document.createElement('td'); tdW.style.width = '24px';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'verlauf-wahl';
+    cb.title = 'Für Vergleich auswählen'; cb.checked = verlaufAuswahl.has(i);
+    cb.addEventListener('change', () => {
+      if (cb.checked) verlaufAuswahl.add(i); else verlaufAuswahl.delete(i);
+      aktualisiereVergleich();
+    });
+    tdW.append(cb);
+    const tdZeit = document.createElement('td');
+    tdZeit.textContent = new Date(e.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'medium' });
+    const tdN = document.createElement('td'); tdN.className = 'groesse'; tdN.textContent = Number(e.n).toLocaleString('de-DE');
+    const tdSeed = document.createElement('td'); tdSeed.className = 'groesse'; tdSeed.textContent = String(e.seed);
+    const tdEin = document.createElement('td'); tdEin.textContent = e.eingaben;
+    const tdB = document.createElement('td'); tdB.className = 'groesse'; tdB.textContent = fmt2(e.brutto);
+    const tdNetto = document.createElement('td'); tdNetto.className = 'groesse'; tdNetto.textContent = fmt2(e.netto);
+    const tdD = document.createElement('td'); tdD.className = 'groesse'; tdD.textContent = dauerText(e.dauer_ms);
+    tr.append(tdW, tdZeit, tdN, tdSeed, tdEin, tdB, tdNetto, tdD); tbody.append(tr);
+  });
+  $('verlauf-leer').hidden = verlauf.length > 0;
+  aktualisiereVergleich();
+};
+const verlaufHinzufuegen = (eintrag) => {
+  verlauf.unshift(eintrag);
+  if (verlauf.length > 50) verlauf.length = 50;
+  verlaufAuswahl.clear();
+  speichereVerlauf();
+  zeigeVerlauf();
+};
+const eingabenText = () => {
+  const teile = EINGABEN.filter((def) => $(def.id).value).map((def) => `${def.label}: ${$(def.id).value}`);
+  return teile.length ? teile.join(', ') : 'Beispiel';
+};
+zeigeVerlauf();
+$('verlauf-leeren').onclick = () => { verlauf = []; verlaufAuswahl.clear(); speichereVerlauf(); zeigeVerlauf(); };
+
+const kopiereText = async (text, b) => {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text;
+    document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  b.dataset.original ??= b.textContent;
+  b.textContent = 'Kopiert';
+  clearTimeout(b._timer);
+  b._timer = setTimeout(() => { b.textContent = b.dataset.original; }, 1500);
+};
+const tabellenText = (kopf, bodyId, fettKlasse = '') => {
+  const zeilen = [kopf];
+  for (const tr of document.querySelectorAll(`#${bodyId} tr`)) {
+    if (fettKlasse && !tr.classList.contains(fettKlasse)) continue;
+    const teile = [...tr.children].map((c) => c.textContent);
+    zeilen.push(teile.join('\t'));
+  }
+  return zeilen.join('\n');
+};
+$('tabelle-kopieren').onclick = async () => {
+  await kopiereText(tabellenText('Kennzahl\tWert', 'kennzahlen-body'), $('tabelle-kopieren'));
+};
+$('anfalljahr-kopieren').onclick = async () => {
+  await kopiereText(tabellenText('Anfalljahr\tBrutto\tRückversicherung\tNetto', 'anfalljahr-body'),
+    $('anfalljahr-kopieren'));
+};
+$('zahlungsjahr-kopieren').onclick = async () => {
+  await kopiereText(tabellenText('Zahlungsjahr\tBrutto\tRückversicherung\tNetto', 'zahlungsjahr-body'),
+    $('zahlungsjahr-kopieren'));
+};
+$('vergleich-kopieren').onclick = async () => {
+  const zeilen = [tabellenText('Kennzahl\tLauf A\tLauf B\tB − A\tB − A in %', 'vergleich-body')];
+  const diffTabelle = $('vergleich-einstellungen').querySelector('table');
+  if (diffTabelle) {
+    zeilen.push('');
+    zeilen.push('Einstellung\tLauf A\tLauf B');
+    for (const tr of diffTabelle.querySelectorAll('tbody tr')) {
+      zeilen.push([...tr.children].map((c) => c.textContent).join('\t'));
+    }
+  }
+  await kopiereText(zeilen.join('\n'), $('vergleich-kopieren'));
+};
+
+const ergebnisDateien = [];
+const downloadName = (name) => {
+  const d = new Date(), pad = (x) => String(x).padStart(2, '0');
+  const stempel = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+  const n = Number.isInteger(letztesN) && letztesN > 0 ? letztesN : zahlCache.n;
+  return `sicr_${stempel}_n${n}_${name}`;
+};
+const herunterladen = (d) => {
+  const a = document.createElement('a'); a.download = downloadName(d.name);
+  a.href = d.url || URL.createObjectURL(new Blob([d.inhalt]));
+  document.body.append(a); a.click(); a.remove();
+};
+const sha256Hex = async (bytes) => {
+  const buf = bytes.buffer ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes;
+  const h = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
+};
+const dateiMetadaten = async () => {
+  const liste = [];
+  for (const [name, info] of [...dateien].sort((a, b) => a[0].localeCompare(b[0]))) {
+    let hash = '';
+    if (info.bytes) { try { hash = await sha256Hex(info.bytes); } catch {} }
+    liste.push({ name, groesse: info.groesse ?? info.bytes?.byteLength ?? 0, sha256: hash });
+  }
+  return liste;
+};
+const leseLaufEinstellungen = (code, benutztesN, benutzterSeed) => {
+  const e = leseEinstellungen();
+  const zahl = (re, fallback) => { const m = code.match(re); return m ? Number(m[1]) : fallback; };
+  const schwelle = zahl(/\bthreshold\s*=\s*([0-9.]+)/, e.schwelle);
+  const anfallVon = zahl(/\bfirst_orig_year\s*<-\s*(\d+)/, e.anfallVon);
+  const anfallBis = zahl(/\blast_orig_year\s*<-\s*(\d+)/, e.anfallBis);
+  let poolVon = e.poolVon, poolBis = e.poolBis;
+  const mp = code.match(/\byears_for_pools\s*=\s*(\d+):(\d+)/);
+  if (mp) { poolVon = Number(mp[1]); poolBis = Number(mp[2]); }
+  const eingaben = {};
+  for (const def of EINGABEN) {
+    let name = e.eingaben[def.key] && e.eingaben[def.key].name ? e.eingaben[def.key].name : null;
+    if (!name) {
+      const m = code.match(new RegExp('\\b' + def.key + '\\s*<-\\s*[^\\n]*"daten/([^"]+)"'));
+      if (m) name = m[1];
+    }
+    eingaben[def.key] = name || 'Beispieldaten';
+  }
+  return { n: benutztesN, seed: benutzterSeed, schwelle, anfallVon, anfallBis, poolVon, poolBis,
+    rueckversicherung: e.rueckversicherung, renten: e.renten, grafik: $('grafik-reserve').checked, eingaben };
+};
+const plausiListe = () => {
+  const liste = [];
+  for (const def of EINGABEN) {
+    const name = $(def.id).value;
+    if (!name) { liste.push({ label: def.label, name: 'Beispieldaten', ok: true, findings: [], beispiel: true }); continue; }
+    const info = dateien.get(name);
+    const p = info && info.pruefungen ? info.pruefungen.find((x) => x.defKey === def.key) : null;
+    const pl = p && p.plausi ? p.plausi : { ok: true, findings: [] };
+    liste.push({ label: def.label, name, ok: !!pl.ok, findings: pl.findings || [] });
+  }
+  return liste;
+};
+const protokollText = (meta) => {
+  const z = new Date(meta.zeit);
+  const lines = [];
+  lines.push('sicrcpp Protokoll');
+  lines.push('Zeit (UTC): ' + z.toISOString());
+  lines.push('Zeit (lokal): ' + z.toLocaleString('de-DE'));
+  lines.push('Seite: sicrcpp ' + (LOKAL ? 'offline ' : 'online ') + (meta.seitenVersion || SEITEN_VERSION));
+  lines.push('sicrcpp: ' + ((meta.versionen && meta.versionen.sicrcpp) || 'unbekannt'));
+  lines.push('R: ' + ((meta.versionen && meta.versionen.r) || 'unbekannt'));
+  lines.push('webR: ' + ((meta.versionen && meta.versionen.webR) || 'nicht verfügbar'));
+  lines.push('');
+  lines.push(`n = ${meta.n}`);
+  lines.push(`seed = ${meta.seed}`);
+  lines.push(`Schwelle = ${meta.schwelle}`);
+  const es = meta.einstellungen || {};
+  lines.push(`Anfalljahre = ${es.anfallVon}–${es.anfallBis}`);
+  lines.push(`Pooljahre = ${es.poolVon}–${es.poolBis}`);
+  lines.push(`Rückversicherung = ${es.rueckversicherung ? 'ja' : 'nein'}`);
+  lines.push(`Renten = ${es.renten ? 'ja' : 'nein'}`);
+  lines.push('');
+  lines.push('Eingaben:');
+  for (const def of EINGABEN) lines.push(`${def.label}: ${(es.eingaben && es.eingaben[def.key]) || 'Beispieldaten'}`);
+  lines.push('');
+  lines.push('Dateien:');
+  if (!meta.dateien || !meta.dateien.length) lines.push('keine');
+  else for (const d of meta.dateien) lines.push(`${d.name} | ${d.groesse} Bytes | SHA-256: ${d.sha256 || 'nicht verfügbar'}`);
+  lines.push('');
+  lines.push('Plausibilität:');
+  for (const p of meta.plausibilitaet || []) {
+    if (p.beispiel || p.name === 'Beispieldaten') lines.push(`${p.label}: Beispieldaten`);
+    else if (p.ok) lines.push(`${p.label} (${p.name}): OK`);
+    else {
+      lines.push(`${p.label} (${p.name}): ${p.findings.length} Auffälligkeit(en)`);
+      for (const f of p.findings) lines.push(`  - ${f}`);
+    }
+  }
+  lines.push('');
+  lines.push('Kennzahlen:');
+  for (const k of meta.kennzahlen || []) lines.push(`${k.label}\t${fmt2(k.wert)}`);
+  lines.push('');
+  lines.push('Skript:');
+  lines.push(meta.skript || '');
+  return lines.join('\n') + '\n';
+};
+$('protokoll-download').onclick = () => {
+  if (!letzterLauf) return;
+  herunterladen({ name: 'protokoll.txt', inhalt: protokollText(letzterLauf) });
+};
+$('excel-vollstaendig').onclick = async () => {
+  const btn = $('excel-vollstaendig');
+  if (btn.disabled || !webR || !letzterLauf) return;
+  btn.disabled = true;
+  try {
+    const prot = protokollText(letzterLauf);
+    await webR.FS.writeFile(`${HOME}/.protokoll.txt`, new TextEncoder().encode(prot));
+    await webR.evalRString('.sicr_excel_vollstaendig(".protokoll.txt")', { captureStreams: false });
+    const bytes = await webR.FS.readFile(`${HOME}/ergebnis/sicr_vollstaendig.xlsx`);
+    herunterladen({ name: 'sicr_vollstaendig.xlsx', inhalt: bytes });
+  } catch (e) {
+    log('Excel (vollständig) fehlgeschlagen: ' + e, 'fehler');
+    status('Excel (vollständig) fehlgeschlagen', 'fehler');
+  } finally { btn.disabled = false; }
+};
+let letzteGrafikUrl = null;
+async function zeigeGrafik() {
+  $('plots-aktionen').hidden = true;
+  if (!$('grafik-reserve').checked) return;
+  let bereit = false;
+  try {
+    bereit = (await webR.evalRString(
+      'if (exists("large_claims_list", envir = globalenv(), inherits = FALSE) && exists("sim_result", envir = globalenv(), inherits = FALSE)) "1" else "0"',
+      { captureStreams: false })) === '1';
+  } catch { bereit = false; }
+  if (!bereit) return;
+  let shelter = null;
+  try {
+    shelter = await new webR.Shelter();
+    const res = await shelter.captureR(
+      'print(plot_reserve_vs_be(large_claims_list = large_claims_list, sim_result = sim_result))',
+      { captureStreams: false, captureConditions: false, captureGraphics: { width: 900, height: 600 } });
+    if (!res.images || !res.images.length) {
+      const note = document.createElement('div'); note.className = 'plots-note'; note.id = 'grafik-hinweis';
+      note.textContent = 'Grafik „Reserve vs. Best Estimate“ konnte nicht erzeugt werden (keine Bilddaten).';
+      $('bilder').append(note); return;
+    }
+    for (const img of res.images) {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      const blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+      if (!blob) continue;
+      const url = URL.createObjectURL(blob);
+      if (letzteGrafikUrl) URL.revokeObjectURL(letzteGrafikUrl);
+      letzteGrafikUrl = url;
+      const el = document.createElement('img'); el.src = url; el.id = 'grafik-bild';
+      el.alt = 'Reserve vs. Best Estimate';
+      $('bilder').append(el);
+      $('grafik-download').onclick = () => herunterladen({ name: 'grafik_reserve_vs_best_estimate.png', inhalt: blob });
+      $('plots-aktionen').hidden = false;
+    }
+  } catch (e) {
+    const msg = String(e && e.message ? e.message : e);
+    const fehlt = /there is no package called|could not find function|package .*not|ggplot2/i.test(msg);
+    const note = document.createElement('div'); note.className = 'plots-note'; note.id = 'grafik-hinweis';
+    note.textContent = fehlt
+      ? 'Grafik „Reserve vs. Best Estimate“ nicht verfügbar: ggplot2 oder eine Abhängigkeit fehlt in dieser Offline-Fassung. (' + msg.split('\n')[0] + ')'
+      : 'Grafik „Reserve vs. Best Estimate“ konnte nicht gezeichnet werden: ' + msg.split('\n')[0];
+    $('bilder').append(note);
+    $('plots-aktionen').hidden = true;
+  } finally { if (shelter) shelter.purge().catch(() => {}); }
+}
+const zeigeErgebnisDateien = () => {
+  const tbody = $('ergebnis-dateien'); tbody.textContent = '';
+  for (const d of ergebnisDateien) {
+    const tr = document.createElement('tr');
+    const tdT = document.createElement('td'); tdT.style.width = '42px';
+    const endung = ((d.name.match(/\.([^.]+)$/) || [])[1] || 'datei').toLowerCase();
+    const e = document.createElement('span'); e.className = 'endung ' + endung; e.textContent = endung;
+    tdT.append(e);
+    const tdN = document.createElement('td');
+    const a = document.createElement('a'); a.className = 'dateiname'; a.title = 'ergebnis/' + d.name;
+    a.href = URL.createObjectURL(new Blob([d.inhalt])); a.textContent = d.name; d.url = a.href;
+    a.addEventListener('click', (ev) => { ev.preventDefault(); herunterladen(d); });
+    tdN.append(a);
+    const tdG = document.createElement('td'); tdG.className = 'groesse'; tdG.textContent = groesse(d.bytes);
+    tr.append(tdT, tdN, tdG); tbody.append(tr);
+  }
+  const xlsx = ergebnisDateien.find((d) => /\.xlsx$/i.test(d.name));
+  const knopf = $('excel-download'); knopf.hidden = !xlsx;
+  if (xlsx) knopf.onclick = () => herunterladen(xlsx);
+  $('allezip').hidden = ergebnisDateien.length < 2;
+  $('ergebnis-dateien-leer').hidden = ergebnisDateien.length > 0;
+};
+zeigeErgebnisDateien();
+$('allezip').onclick = async () => {
+  $('allezip').disabled = true;
+  try {
+    await webR.evalRVoid('unlink("/tmp/ergebnis.zip"); zip::zip("/tmp/ergebnis.zip", list.files("ergebnis"), root = "ergebnis")');
+    const a = document.createElement('a'); a.download = downloadName('sicr-ergebnis.zip');
+    a.href = URL.createObjectURL(new Blob([await webR.FS.readFile('/tmp/ergebnis.zip')], { type: 'application/zip' }));
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } finally { $('allezip').disabled = false; }
+};
+
+const aktiviereTab = (zielId) => {
+  const btn = document.querySelector(`.tab[data-ziel="${zielId}"]`);
+  if (btn) btn.click();
+};
+document.querySelectorAll('.tabs [data-ziel]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tabs = btn.parentElement;
+    tabs.querySelectorAll('.tab').forEach((b) => {
+      const aktiv = b === btn; b.classList.toggle('aktiv', aktiv); b.setAttribute('aria-selected', String(aktiv));
+    });
+    const pane = btn.closest('.pane');
+    pane.querySelectorAll(':scope > .pane-inhalt').forEach((inh) => { inh.hidden = inh.id !== btn.dataset.ziel; });
+  });
+});
+
 async function ausfuehren(code) {
-  if (laeuft || $('los').disabled) return false;
-  laeuft = true; $('los').disabled = true; markieren(null);
-  out.textContent = ''; $('bilder').textContent = ''; $('ergebnisse').textContent = ''; $('allezip').hidden = true;
+  if (laeuft || webRStart || !webRReady) return false;
+  // Vor jedem Lauf noch einmal prüfen, weil Jahre oder Zuordnungen sich geändert haben können.
+  await pruefeEingaben();
+  if (laeuft || webRStart || !webRReady) return false;
+  const meineId = ++laufZaehler; aktiveLaufId = meineId;
+  laeuft = true; laufT0 = performance.now(); setzeLosKnopf(true); markieren(null);
+  out.textContent = ''; $('bilder').textContent = ''; $('plots-aktionen').hidden = true;
+  letzteZerlegung = null; letzterLauf = null; letzteKennzahlenListe = [];
+  ergebnisDateien.length = 0; zeigeErgebnisDateien();
+  zeigeLeerErgebnis('Rechnet …');
   $('lauf').classList.remove('an'); $('laufbalken').firstElementChild.style.width = '0';
   window.__ergebnis = {}; window.__fortschritt = neuerFortschritt();
-  const t0 = performance.now();
+  const t0 = laufT0;
   status('Rechnet …', 'laeuft');
-  const uhr = setInterval(() => { $('uhr').textContent = 'läuft ' + zeit(performance.now() - t0).slice(0, -2); }, 100);
+  const uhr = setInterval(() => { $('uhr').textContent = dauerText(performance.now() - t0); }, 100);
   let gelesenOk; const gelesen = new Promise((ok) => { gelesenOk = ok; });
   empfaenger = (m) => { if (m.type === 'stdout' && String(m.data) === ENDE) gelesenOk(); else ausgabe(m); };
-  const shelter = await new webR.Shelter();
+  let shelter = null;
   let ok = false;
   try {
+    shelter = await new webR.Shelter();
     await webR.FS.writeFile(`${HOME}/.skript.R`, new TextEncoder().encode(code));
     // captureStreams: false, damit Ausgabe und Fortschritt sofort erscheinen; Grafiken werden weiter gesammelt.
     const res = await shelter.captureR(LAUF, { captureStreams: false, captureConditions: false,
       captureGraphics: { width: 800, height: 500 } });
-    const dauer = performance.now() - t0;
+    const ms = performance.now() - t0;
+    if (abbruchId === meineId) {
+      log(`Abgebrochen nach ${dauerText(ms)}`, 'meldung');
+      status(`Abgebrochen nach ${dauerText(ms)}`, 'fehler');
+      zeigeLeerErgebnis('Abgebrochen.');
+      return false;
+    }
     window.__fortschritt.ende_ms = performance.now();
     await Promise.race([gelesen, new Promise((weiter) => setTimeout(weiter, 3000))]);
     for (const img of res.images) {
@@ -374,66 +2239,117 @@ async function ausfuehren(code) {
     const namen = wert('dateien').values, groessen = wert('groessen').values;
     for (const [i, name] of namen.entries()) {
       const bytes = await webR.FS.readFile(`${HOME}/ergebnis/${name}`);
-      ergebnisZeigen(name, groessen[i], bytes);
+      ergebnisDateien.push({ name, bytes: groessen[i], inhalt: bytes });
       let s = ''; for (let j = 0; j < bytes.length; j += 0x8000) s += String.fromCharCode(...bytes.subarray(j, j + 0x8000));
       window.__ergebnis[name] = btoa(s);
     }
-    $('allezip').hidden = namen.length < 2;
-    $('uhr').textContent = zeit(dauer);
+    zeigeErgebnisDateien();
+    $('allezip').hidden = ergebnisDateien.length < 2;
+    $('uhr').textContent = dauerText(ms);
     if (fehler.type !== 'null') {
       // Ein Syntaxfehler am Skriptende meldet die Zeile nach der letzten; gezeigt wird die letzte.
       const letzte = code.replace(/\n+$/, '').split('\n').length;
       const z = zeile == null ? null : Math.min(Math.max(zeile, 1), letzte);
       const roh = fehler.values[0], wo = z != null ? `Fehler in Zeile ${z}` : 'Fehler';
       const klar = deutsch(roh);
-      log(`${wo}: ${klar ?? roh}`, 'fehler');
-      if (klar) log(`(R meldet: ${roh})`, 'meldung');
-      log(`Abgebrochen nach ${zeit(dauer)}`, 'meldung');
+      const fehlerZeilen = [`${wo}: ${klar ?? roh}`];
+      if (klar) fehlerZeilen.push(`(R meldet: ${roh})`);
+      fehlerZeilen.push(`Abgebrochen nach ${dauerText(ms)}`);
+      log(fehlerZeilen[0], 'fehler');
+      if (klar) log(fehlerZeilen[1], 'meldung');
+      log(fehlerZeilen[2], 'meldung');
       markieren(z);
-      status(`${wo}, nach ${zeit(dauer)}`, 'fehler');
+      zeigeFehlerErgebnis(fehlerZeilen.join('\n'));
+      status(`${wo}, nach ${dauerText(ms)}`, 'fehler');
+      aktiviereTab('ansicht-ergebnis');
     } else {
       ok = true;
-      log(`Fertig in ${zeit(dauer)}`, 'ok');
-      status(`Fertig in ${zeit(dauer)} · sicr()-Läufe mit C++-Kern: ${cpp}`, 'ok');
+      log(`Fertig in ${dauerText(ms)}`, 'ok');
       log(`engine_cpp_calls=${cpp}`, 'befehl');
+      const m = code.match(/\bsicr\s*\([\s\S]*?\bn\s*=\s*(\d+)/);
+      const nLauf = m ? Number(m[1]) : NaN;
+      const benutztesN = Number.isFinite(nLauf) && nLauf > 0 ? nLauf : zahlCache.n;
+      letztesN = benutztesN;
+      const sm = code.match(/\bseed\s*=\s*(-?\d+)/);
+      const benutzterSeed = sm ? Number(sm[1]) : zahlCache.seed;
+      let kenn = null;
+      try {
+        const rohKenn = await webR.evalRString('.sicr_kennzahlen()', { captureStreams: false });
+        kenn = JSON.parse(rohKenn);
+      } catch (e) { kenn = null; }
+      let zerlegung = null;
+      try {
+        const rohZ = await webR.evalRString('.sicr_zerlegung()', { captureStreams: false });
+        zerlegung = JSON.parse(rohZ);
+      } catch (e) { zerlegung = null; }
+      let versionen = { sicrcpp: '', r: '', webR: '' };
+      try {
+        const rohV = await webR.evalRString('.sicr_versionen()', { captureStreams: false });
+        versionen = JSON.parse(rohV);
+      } catch (e) {}
+      if (kenn && Array.isArray(kenn.totals)) {
+        zeigeKennzahlen(kenn); zeigeZerlegung(zerlegung);
+      } else { zeigeKeineKennzahlen(); zeigeZerlegung(null); }
+      aktiviereTab('ansicht-ergebnis');
+      const sek = (ms / 1000) / benutztesN;
+      if (Number.isFinite(sek) && sek > 0) {
+        gemesseneSekProReal = sek; localStorage.setItem(SEK_KEY, String(sek)); richtwertAnzeigen();
+      }
+      if (kenn && Array.isArray(kenn.totals)) {
+        const laufEinstellungen = leseLaufEinstellungen(code, benutztesN, benutzterSeed);
+        const dateiMeta = await dateiMetadaten();
+        const plausiMeta = plausiListe();
+        const zeit = new Date().toISOString();
+        letzterLauf = {
+          zeit, n: benutztesN, seed: benutzterSeed, kennzahlen: letzteKennzahlenListe,
+          einstellungen: laufEinstellungen, dateien: dateiMeta, plausibilitaet: plausiMeta,
+          versionen, skript: code, seitenVersion: SEITEN_VERSION
+        };
+        verlaufHinzufuegen({
+          ...letzterLauf, eingaben: eingabenText(), brutto: kenn.totals[0],
+          netto: kenn.totals[0] - kenn.totals[1], dauer_ms: ms
+        });
+      }
+      if (abbruchId !== meineId) await zeigeGrafik();
+      status(`Fertig in ${dauerText(ms)} · sicr()-Läufe mit C++-Kern: ${cpp}`, 'ok');
     }
   } catch (e) {
-    const dauer = zeit(performance.now() - t0);
-    log('Fehler: ' + e, 'fehler'); log(`Abgebrochen nach ${dauer}`, 'meldung');
-    $('uhr').textContent = dauer; status(`Fehler, nach ${dauer}`, 'fehler');
+    const ms = performance.now() - t0;
+    if (abbruchId === meineId) {
+      log(`Abgebrochen nach ${dauerText(ms)}`, 'meldung');
+      status(`Abgebrochen nach ${dauerText(ms)}`, 'fehler');
+      zeigeLeerErgebnis('Abgebrochen.');
+    } else if (aktiveLaufId === meineId) {
+      const zeilen = ['Fehler: ' + e, `Abgebrochen nach ${dauerText(ms)}`];
+      log(zeilen[0], 'fehler'); log(zeilen[1], 'meldung');
+      $('uhr').textContent = dauerText(ms); status(`Fehler, nach ${dauerText(ms)}`, 'fehler');
+      zeigeFehlerErgebnis(zeilen.join('\n'));
+      aktiviereTab('ansicht-ergebnis');
+    }
   } finally {
-    clearInterval(uhr); empfaenger = null; laeuft = false;
-    $('los').disabled = false; shelter.purge().catch(() => {});
+    clearInterval(uhr);
+    if (aktiveLaufId === meineId) {
+      empfaenger = null; laeuft = false;
+      if (abbruchId === meineId) abbruchId = 0;
+      $('lauf').classList.remove('an');
+      setzeLosKnopf(false);
+      if (shelter) shelter.purge().catch(() => {});
+    } else if (shelter) {
+      try { shelter.purge().catch(() => {}); } catch {}
+    }
   }
   return ok;
 }
 
-// ---- Ergebnisse herunterladen ----
-const ergebnisZeigen = (name, bytes, inhalt) => {
-  const a = document.createElement('a'); a.className = 'knopf'; a.download = name; a.title = 'ergebnis/' + name;
-  a.href = URL.createObjectURL(new Blob([inhalt]));
-  const endung = ((name.match(/\.([^.]+)$/) || [])[1] || 'datei').toLowerCase();
-  const e = document.createElement('span'); e.className = 'endung ' + endung; e.textContent = endung;
-  const g = document.createElement('span'); g.className = 'groesse'; g.textContent = groesse(bytes);
-  a.append(e, document.createTextNode(name), g);
-  const li = document.createElement('li'); li.append(a); $('ergebnisse').append(li);
-};
-$('allezip').onclick = async () => {
-  $('allezip').disabled = true;
-  try {
-    await webR.evalRVoid('unlink("/tmp/ergebnis.zip"); zip::zip("/tmp/ergebnis.zip", list.files("ergebnis"), root = "ergebnis")');
-    const a = document.createElement('a'); a.download = 'sicr-ergebnis.zip';
-    a.href = URL.createObjectURL(new Blob([await webR.FS.readFile('/tmp/ergebnis.zip')], { type: 'application/zip' }));
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  } finally { $('allezip').disabled = false; }
-};
-
 const starten = () => ausfuehren(skript());
-$('los').onclick = starten;
+$('los').onclick = () => { if (laeuft) stoppen(); else starten(); };
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); starten(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); if (!laeuft) starten(); }
 });
-if (/Mac/.test(navigator.platform)) $('los').querySelector('kbd').textContent = '⌘+Enter';
+window.addEventListener('beforeunload', (e) => {
+  if (laeuft) { e.preventDefault(); e.returnValue = ''; }
+});
+if (/Mac/.test(navigator.platform)) $('los').title = 'Skript berechnen (⌘+Enter)';
 if (auto) log((await ausfuehren(skript())) ? 'DONE' : 'ERROR');
 </script>
 </body>

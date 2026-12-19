@@ -175,6 +175,12 @@ jobs:
         run: Rscript -e "tools::write_PACKAGES('_site/src/contrib', type = 'source')"
       # Ohne Startseite zeigt die Wurzel-URL 404, obwohl R die Pakete findet.
       - run: cp pages/*.html _site/
+      # /rechner/ ist derselbe app/-Ordner wie im Offline-Zip: ein Artefakt, keine zweite Seite.
+      - name: Rechner aus dem Offline-Zip
+        run: |
+          unzip -q _site/offline/sicrcpp-offline.zip 'sicrcpp-offline/app/*' -d /tmp/off
+          mv /tmp/off/sicrcpp-offline/app _site/rechner
+          test -f _site/rechner/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

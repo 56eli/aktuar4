@@ -1,34 +1,26 @@
 sicrcpp offline
-============
+===============
 
 Rechnet sicrcpp mit dem C++-Kern im Browser (WebAssembly über webR). Keine Installation, kein Internet, keine DLL.
-Die Daten verlassen den Rechner nicht.
+Die Daten verlassen den Rechner nicht. Dieselbe Seite gibt es online: https://56eli.github.io/aktuar4/rechner/
 
 Starten
 -------
 1. Den Ordner entpacken, zum Beispiel nach Dokumente\sicrcpp-offline.
-2. In RStudio die Datei start.R öffnen und oben rechts auf „Source“ klicken.
-   (Ohne RStudio, in R:  source("C:/Pfad/zu/sicrcpp-offline/start.R") )
+2. In RStudio start.R öffnen und oben rechts auf „Source“ klicken
+   (ohne RStudio, in R: source("C:/Pfad/zu/sicrcpp-offline/start.R")).
 3. Der Browser öffnet die Seite. Sie funktioniert, solange die R-Sitzung offen ist.
 
 Auf der Seite
 -------------
-1. Dateien: Eingabedateien (z. B. CSV oder Excel) auf die Seite ziehen oder auswählen. Sie liegen danach im
-   Ordner daten/, z. B. read.csv2("daten/schaeden.csv"); mit × entfernen Sie eine Datei wieder.
-2. R-Skript: Das Beispiel rechnet die mitgelieferten Beispieldaten. Ändern oder eigenes Skript hineinkopieren;
-   Änderungen bleiben im Browser gespeichert, „Beispiel laden“ holt das Beispiel zurück.
-   „Ausführen“ (oder Strg+Enter) startet die Rechnung.
-3. Ausgabe: wie in der R-Konsole. Während sicr() rechnet, zeigt ein Balken den Fortschritt (progress = TRUE).
-   Am Ende steht die Laufzeit, z. B. „Fertig in 0:03.612“ (Minuten:Sekunden.Millisekunden). Bei einem Fehler
-   steht dort die Zeile des Skripts, und sie ist im Skript rot markiert.
-4. Ergebnisse: Was das Skript in den Ordner ergebnis/ schreibt, erscheint hier zum Herunterladen (z. B. die
-   Excel-Datei); „Alle herunterladen“ gibt alles als eine Zip-Datei.
+Links oben steht das R-Skript, links unten Einstellungen und Daten (CSV oder Excel hineinziehen; sie liegen dann
+in daten/). „Berechnen“ oder Strg+Enter rechnet. Rechts stehen Ergebnis, Verlauf, die Dateien aus ergebnis/ zum
+Herunterladen und die Grafik. Bei einem Fehler ist die Zeile im Skript rot markiert.
 
 Gut zu wissen
 -------------
-- start.R nutzt nur Basis-R: den eingebauten Hilfe-Server, der sonst die R-Hilfe anzeigt. Er ist nur vom eigenen
-  Rechner aus erreichbar (127.0.0.1).
+- start.R nutzt nur Basis-R (den eingebauten Hilfe-Server), erreichbar nur vom eigenen Rechner (127.0.0.1).
 - Das Skript läuft in einem eigenen R im Browser, nicht in der RStudio-Sitzung. Pakete dort: sicrcpp und seine
   Abhängigkeiten (data.table, dplyr, tidyr, openxlsx2, ggplot2 …).
-- Die Rechnung ist langsamer als nativ, aber Ergebnisse sind gleich (geprüft beim Bauen, Schwelle 1e-12).
+- Langsamer als nativ, aber dieselben Ergebnisse (beim Bauen geprüft, Schwelle 1e-12).
 - Der Ordner führt Code im Browser aus, wie jede Website. Auf einem verwalteten Rechner bitte die IT informieren.
