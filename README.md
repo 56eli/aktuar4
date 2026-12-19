@@ -12,14 +12,20 @@ zurück. Das Paket heißt `sicrcpp`, damit es neben dem Original installiert sei
 
 ## Geschwindigkeit
 
-`sicr()` auf dem vollen Beispieldatensatz, Seed 12345, gemessen am 18.12.2026:
+`sicr()` auf dem vollen Beispieldatensatz, Seed 12345, auf br1 (2 Kerne ARM). sicr 1.1.1 und aktuar3 gemessen am
+18.12.2026, aktuar4 am 19.12.2026:
 
-| Simulationen | sicr 1.1.1 | aktuar3 (R) | aktuar4 (C++) |
-|---:|---:|---:|---:|
-| 1.000 | 2 Min. 53 s | 53 s | 4,2 s |
-| 10.000 | 28 Min. 30 s | 8 Min. 5 s | 38 s |
+| Simulationen | sicr 1.1.1 | aktuar3 (R) | aktuar4 in R (C++) | aktuar4 im Browser (webR) | aktuar4 Offline-Zip (webR) |
+|---:|---:|---:|---:|---:|---:|
+| 1.000 | 2 Min. 53 s | 53 s | 3,0 s | 28,5 s | 28,7 s |
+| 10.000 | 28 Min. 30 s | 8 Min. 5 s | 29 s | 4 Min. 36 s | 4 Min. 37 s |
 
-Alle drei liefern dieselben Summen auf den Cent. Details: [doku/MESSUNG.md](doku/MESSUNG.md).
+- **In R (C++):** das Paket in einem installierten R, so wie es auf dem Arbeits-PC laufen soll.
+- **Browser und Offline-Zip:** derselbe C++-Kern als WebAssembly in webR. Das ist etwa 10-mal langsamer als in R,
+  aber schneller als aktuar3.
+- **Ergebnisse:** Alle Varianten liefern dieselben Summen auf den Cent.
+
+Details: [doku/MESSUNG.md](doku/MESSUNG.md).
 
 ## Was der C++-Kern ersetzt
 

@@ -3,16 +3,29 @@
 # Messung: Legacy sicr, aktuar3 und aktuar4 im Vergleich
 
 Gerechnet wurde `sicr()` mit dem vollen Beispieldatensatz des Pakets: bekannte Großschäden, aktive und künftige
-Renten, IBNR, XL- und Quotenrückversicherung, Seed 12345. Gemessen am 18.12.2026 (UTC) auf br1 (2 Kerne ARM Neoverse-N1,
-R 4.3.3), jeder Lauf einzeln auf einem Kern.
+Renten, IBNR, XL- und Quotenrückversicherung, Seed 12345. Gemessen auf br1 (2 Kerne ARM Neoverse-N1, R 4.3.3),
+jeder Lauf einzeln, nacheinander:
 
-| Simulationen | Legacy sicr 1.1.1 | aktuar3 (optimiertes R) | aktuar4 (C++) |
-|---:|---:|---:|---:|
-| 1.000 | 2 Min. 53 s | 53 s | 4,2 s |
-| 10.000 | 28 Min. 30 s | 8 Min. 5 s | 38 s |
-| je Simulation (bei 10.000) | 171 ms | 48 ms | 3,8 ms |
+- Legacy sicr 1.1.1 und aktuar3 am 18.12.2026.
+- aktuar4 am 19.12.2026, Stand `470def5`: in R, im Browser und im Offline-Zip.
 
-aktuar4 ist damit etwa **45-mal schneller als Legacy sicr** und etwa **13-mal schneller als aktuar3**.
+| Simulationen | Legacy sicr 1.1.1 | aktuar3 (optimiertes R) | aktuar4 in R (C++) | aktuar4 im Browser (webR) | aktuar4 Offline-Zip (webR) |
+|---:|---:|---:|---:|---:|---:|
+| 1.000 | 2 Min. 53 s | 53 s | 3,0 s | 28,5 s | 28,7 s |
+| 10.000 | 28 Min. 30 s | 8 Min. 5 s | 29 s | 4 Min. 36 s | 4 Min. 37 s |
+| je Simulation (bei 10.000) | 171 ms | 48 ms | 2,9 ms | 28 ms | 28 ms |
+
+aktuar4 in R ist damit etwa **60-mal schneller als Legacy sicr** und etwa **17-mal schneller als aktuar3**.
+
+**Browser und Offline-Zip:** Beide rechnen mit demselben C++-Kern, übersetzt nach WebAssembly und ausgeführt in
+webR (R im Browser, Chromium headless). Das ist etwa 10-mal langsamer als aktuar4 in R. Es bleibt etwa 6-mal
+schneller als Legacy sicr und knapp 2-mal schneller als aktuar3. Unterschiede zur Messung in R:
+
+- Beide rufen `sicr()` mit `progress = TRUE, summary = FALSE` auf, die Messung in R mit `progress = FALSE,
+  summary = TRUE`.
+- Die Zeit misst nur `sicr()`, ohne Laden von webR und ohne Datenaufbereitung davor. Das ganze Beispielskript im
+  Offline-Zip (mit Aggregation und Excel-Datei) braucht 33 s bei 1.000 und 4 Min. 41 s bei 10.000 Simulationen.
+- Ein Lauf am 18.12.2026 mit älterem Stand brauchte in R 4,2 s und 38 s; die Ausgabe war dieselbe.
 
 **Ergebnisse:** Alle drei Varianten liefern bei gleichem Seed dieselben Werte:
 
@@ -23,6 +36,9 @@ aktuar4 ist damit etwa **45-mal schneller als Legacy sicr** und etwa **13-mal sc
 | Standardfehler brutto / XL | 0,20 % / 0,80 % | 0,06 % / 0,26 % |
 
 - **Legacy und aktuar3** sind bitgleich.
+- **Browser:** „Brutto gesamt“ ist bei 1.000 und 10.000 Simulationen auf den Cent gleich.
+- **Offline-Zip:** `sim_result` ist bei 1.000 Simulationen bitgleich mit aktuar4 in R. CI vergleicht es bei jedem
+  Build mit 100 Simulationen.
 - **aktuar4** weicht davon in keiner Summe um einen Cent ab. Die größte Abweichung in einer einzelnen Zelle der
   Ausgabe beträgt 6·10⁻¹⁶ des größten Werts, also reine Rundung.
 - **Größenordnung der Rundung:** Der Unterschied zwischen 1.000 und 10.000 Simulationen (0,1 % brutto) ist
@@ -42,10 +58,12 @@ Reihenfolge wie die R-Rechnung. Der Zustand `.Random.seed` nach dem Lauf ist bei
 - Bei kleinen Läufen überwiegt dieser feste Anteil: Bei 20 Simulationen braucht aktuar4 16 ms je Simulation.
 
 Skripte und Rohdaten liegen in [`benchmarks/aktuar4/`](../benchmarks/aktuar4/):
-- `run.R`: ein Lauf.
-- `plan.sh`: alle sechs Läufe.
+- `run.R`: ein Lauf in R.
+- `plan.sh`: alle sechs Läufe in R.
 - `compare.R`: der Vergleich der Ausgaben.
-- `out/`: Zeiten, Zusammenfassungen und Vergleich.
+- `webr-seite.mjs`: ein Lauf der Browser-Seite `pages/rechner.html`, mit dem CI-Artefakt `paket-wasm`.
+- `webr-offline.mjs`: ein Lauf des Offline-Zips `sicrcpp-offline.zip`.
+- `out/`: Zeiten, Zusammenfassungen und Vergleich; `times.txt` für R, `webr.txt` für Browser und Offline-Zip.
 
 Mikrovergleich je Baustein: `Rscript bench/engine.R 100`.
 
