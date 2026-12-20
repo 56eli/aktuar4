@@ -3,7 +3,7 @@
 **Status: ruht seit 2026-12-19,** weil [aktuar3](https://github.com/56eli/aktuar3) Vorrang hat. Paketquelle, Rechner-Seite
 und Releases kommen weiter von hier und sind aktuell; wo es weitergeht, steht in der Roadmap unter „Wiederaufnahme“.
 Wie die aktuar-Repositories zusammenhängen: [Projektkarte](doku/PROJEKTKARTE.md). Was als Nächstes kommt:
-[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-20 (UTC) mit `main` `b1428ad`; Release v1.1.1.1 = `b37191b`.
+[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-20 (UTC) mit `main` `f76a4dd`; das neueste Release ist v1.1.1.2.
 
 aktuar4 ist [sicr](https://github.com/dskowasch/sicr) 1.1.1 (Commit `c0ad2ad`, stochastische
 Einzelschadenreservierung) auf Basis von [aktuar3](https://github.com/56eli/aktuar3) im Stand `f5a48ed` (schnelles R,
@@ -12,9 +12,10 @@ Schadenverläufe; die Ergebnisse weichen nur in der Rundung ab. `options(sicr.en
 von aktuar3 zurück. Das Paket heißt `sicrcpp`, damit es neben dem Original installiert sein kann; die Funktionen
 heißen gleich.
 
-**Version und Release:** [v1.1.1.1](https://github.com/56eli/aktuar4/releases/tag/v1.1.1.1) (19.12.2026, Commit
-`b37191b`). Die ersten drei Stellen sind die sicr-Version, die vierte zählt die Builds von aktuar4. Das Release enthält
-das Quellpaket, Windows-Binärpakete für R 4.5 und 4.6 und `sicrcpp-offline.zip` (79,8 MB, entpackt 91,4 MB).
+**Version und Release:** [v1.1.1.2](https://github.com/56eli/aktuar4/releases/tag/v1.1.1.2) (20.12.2026): wie
+v1.1.1.1, dazu der Datenschutzhinweis und keine im Browser gespeicherten Dateien, Skripte oder Verläufe
+([Datenschutz](doku/DATENSCHUTZ.md)). Die ersten drei Stellen sind die sicr-Version, die vierte zählt die Builds von aktuar4. Das Release enthält
+das Quellpaket, Windows-Binärpakete für R 4.5 und 4.6 und `sicrcpp-offline.zip` (rund 80 MB, entpackt rund 91 MB).
 
 ## Geschwindigkeit
 
