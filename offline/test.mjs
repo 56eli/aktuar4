@@ -279,7 +279,7 @@ try {
   const eOk = clipboard.startsWith('Kennzahl\tWert') && clipboard.includes('Netto') && kopiertText === 'Kopiert';
   console.log('(e) kopieren:', eOk, '|', clipboard.split('\n')[0]);
 
-  // (d) Verlauf vor und nach dem Neuladen.
+  // (d) Verlauf vor dem Neuladen da, danach leer; nichts davon im localStorage.
   await p.locator('.tab[data-ziel="ansicht-verlauf"]').click();
   await p.waitForFunction(() => document.querySelectorAll('#verlauf-body tr').length >= 2, null, { timeout: 5000 });
   const verlaufVor = await p.evaluate(() => {
@@ -294,17 +294,23 @@ try {
     && new RegExp(dauerMuster).test(verlaufVor.text);
   const dVorOk = verlaufVor.anzahl >= 2 && verlaufVor.n === '10' && Number.isFinite(Number(verlaufVor.netto))
     && Number(verlaufVor.netto) !== 0 && textOk;
+  // Verlauf und Skript bleiben nur im Arbeitsspeicher. Einträge, wie ältere Fassungen sie im localStorage ablegten,
+  // werden beim Laden gelöscht und nicht übernommen.
+  await p.evaluate(() => {
+    localStorage.setItem('sicr-verlauf', JSON.stringify([{ n: 99, netto: 1 }]));
+    localStorage.setItem('sicr-skript', '# alt gemerkt');
+  });
   await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => !document.getElementById('los').disabled, null, { timeout: 300000 });
   await p.locator('.tab[data-ziel="ansicht-verlauf"]').click();
-  await p.waitForFunction(() => document.querySelectorAll('#verlauf-body tr').length >= 2, null, { timeout: 5000 });
-  const verlaufNach = await p.evaluate(() => {
-    const rows = [...document.querySelectorAll('#verlauf-body tr')];
-    const erste = rows[0];
-    return { anzahl: rows.length, n: erste ? erste.dataset.n : '', netto: erste ? erste.dataset.netto : '' };
-  });
-  const dOk = dVorOk && verlaufNach.anzahl >= 2 && verlaufNach.n === '10' && Number.isFinite(Number(verlaufNach.netto));
-  console.log('(d) verlauf:', dOk, '| vor:', verlaufVor.anzahl, 'nach:', verlaufNach.anzahl, 'n:', verlaufNach.n);
+  const verlaufNach = await p.evaluate(() => ({
+    anzahl: document.querySelectorAll('#verlauf-body tr').length,
+    gespeichert: ['sicr-verlauf', 'sicr-skript'].filter((k) => localStorage.getItem(k) !== null),
+    altesSkript: document.querySelector('.CodeMirror')?.CodeMirror?.getValue().includes('# alt gemerkt') ?? true,
+  }));
+  const dOk = dVorOk && verlaufNach.anzahl === 0 && verlaufNach.gespeichert.length === 0 && !verlaufNach.altesSkript;
+  console.log('(d) verlauf:', dOk, '| vor:', verlaufVor.anzahl, 'nach:', verlaufNach.anzahl, '| gespeichert:',
+    verlaufNach.gespeichert.join(',') || '-', '| altes skript:', verlaufNach.altesSkript);
 
   // (g) Datenschutz: kein Merken mehr. Hinweis da (lokal: kein Internet), kein Merken-Schalter, Dateien nach dem
   // Neuladen weg, und eine IndexedDB älterer Fassungen wird beim Laden gelöscht.

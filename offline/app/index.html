@@ -404,10 +404,10 @@
                 in der fest hinterlegten Version <span class="webr-pin">0.6.1</span> sowie die zugehörigen R-Pakete
                 und der Editor, bereitgestellt über GitHub Pages (56eli.github.io). Diese Abrufe übertragen keine
                 Nutzerdaten.</p>
-              <p>Eingelesene Dateien verbleiben im Arbeitsspeicher und werden beim Schließen oder Neuladen der Seite
-                verworfen. Im lokalen Browserspeicher abgelegt werden lediglich Anzeigeeinstellungen, ein selbst
-                bearbeitetes Skript, der Verlauf der letzten 50 Berechnungen und ein Laufzeitmesswert; diese Einträge lassen
-                sich über die Browsereinstellungen löschen.</p>
+              <p>Eingelesene Dateien, Skripte und der Verlauf der Berechnungen verbleiben im Arbeitsspeicher und werden
+                beim Schließen oder Neuladen der Seite verworfen. Im lokalen Browserspeicher abgelegt werden lediglich
+                Anzeigeeinstellungen und ein Laufzeitmesswert; diese Einträge lassen sich über die Browsereinstellungen
+                löschen.</p>
             </div>
             <p class="hinweis">Hochgeladene Dateien liegen im Ordner <code>daten/</code>, z. B. <code>read.csv2("daten/schaeden.csv")</code>.</p>
           </div>
@@ -564,8 +564,12 @@ if (LOKAL) $('datenschutz-quelle').textContent = 'Die Laufzeitumgebung webR in d
   + 'entpackten Ordner über start.R bereitgestellt; eine Internetverbindung ist nicht erforderlich.';
 // „offline“ nur im Offline-Zip; auf GitHub Pages lädt die Seite ihre Programmdateien aus dem Internet.
 else { document.querySelector('.marke span').remove(); document.title = 'sicrcpp'; }
-// Frühere Fassungen konnten Dateien im Browser merken (IndexedDB); was dort noch liegt, wird gelöscht.
-try { indexedDB.deleteDatabase('sicr-offline-dateien'); localStorage.removeItem('sicr-dateien-merken'); } catch {}
+// Frühere Fassungen speicherten Dateien (IndexedDB), ein bearbeitetes Skript und den Verlauf im Browser; was dort
+// noch liegt, wird gelöscht.
+try {
+  indexedDB.deleteDatabase('sicr-offline-dateien');
+  for (const k of ['sicr-dateien-merken', 'sicr-skript', 'sicr-verlauf']) localStorage.removeItem(k);
+} catch {}
 
 // ---- Teilergrößen (wie RStudio: eine senkrechte, je Spalte eine waagerechte Trennlinie) ----
 const LAYOUT_KEY = 'sicr-layout';
@@ -1049,10 +1053,8 @@ const markieren = (zeile) => {
 };
 const EINSTELLUNGS_FELDER = [...EINGABEN.map((d) => d.id), 'n', 'seed', 'schwelle',
   'rueckversicherung', 'renten', 'anfall-von', 'anfall-bis', 'pool-von', 'pool-bis', 'grafik-reserve'];
-const setzeCustom = (an, sichern = true) => {
+const setzeCustom = (an) => {
   custom = !!an;
-  if (custom) { if (sichern) localStorage.setItem('sicr-skript', skript()); }
-  else if (sichern) localStorage.removeItem('sicr-skript');
   $('custom-hinweis').hidden = !custom;
   for (const id of EINSTELLUNGS_FELDER) $(id).disabled = custom;
 };
@@ -1063,7 +1065,7 @@ const erzeugeAusEinstellungen = () => {
 const beiEdit = (change) => {
   if (programmatisch) return;
   if (change && change.origin === 'setValue') return;
-  setzeCustom(true, true);
+  setzeCustom(true);
 };
 if (editor) editor.on('change', (cm, change) => beiEdit(change));
 else $('skript').addEventListener('input', () => beiEdit(null));
@@ -1094,19 +1096,13 @@ $('skript-datei').onchange = async (ev) => {
   const f = ev.target.files[0]; if (!f) return;
   const text = await f.text();
   skriptSetzen(text);
-  setzeCustom(true, true);
+  setzeCustom(true);
   markieren(null);
   ev.target.value = '';
 };
 
-const gespeichertesSkript = !auto ? localStorage.getItem('sicr-skript') : null;
-if (gespeichertesSkript != null) {
-  skriptSetzen(gespeichertesSkript);
-  setzeCustom(true, false);
-} else {
-  skriptSetzen(erzeugeSkript(leseEinstellungen()));
-  setzeCustom(false, false);
-}
+skriptSetzen(erzeugeSkript(leseEinstellungen()));
+setzeCustom(false);
 richtwertAnzeigen();
 
 const setzeEinstellungenStandard = () => {
@@ -1736,17 +1732,9 @@ document.querySelectorAll('#ergebnis-wahl .ansicht-knopf').forEach((b) => {
   b.addEventListener('click', () => setzeErgebnisAnsicht(b.dataset.ansicht));
 });
 
-// ---- Verlauf: letzte Läufe im Browser, neueste zuerst; zwei wählbar für den Vergleich ----
-const VERLAUF_KEY = 'sicr-verlauf';
+// ---- Verlauf: Läufe dieser Sitzung, nur im Arbeitsspeicher, neueste zuerst; zwei wählbar für den Vergleich ----
 let verlauf = [];
-try {
-  const roh = JSON.parse(localStorage.getItem(VERLAUF_KEY) || '[]');
-  if (Array.isArray(roh)) verlauf = roh;
-} catch {}
 let verlaufAuswahl = new Set();
-const speichereVerlauf = () => {
-  try { localStorage.setItem(VERLAUF_KEY, JSON.stringify(verlauf.slice(0, 50))); } catch {}
-};
 const eintragKennzahlen = (e) => {
   if (Array.isArray(e.kennzahlen) && e.kennzahlen.length) return e.kennzahlen;
   const arr = [];
@@ -1862,7 +1850,7 @@ const verlaufHinzufuegen = (eintrag) => {
   verlauf.unshift(eintrag);
   if (verlauf.length > 50) verlauf.length = 50;
   verlaufAuswahl.clear();
-  speichereVerlauf();
+  verlauf = verlauf.slice(0, 50);
   zeigeVerlauf();
 };
 const eingabenText = () => {
@@ -1870,7 +1858,7 @@ const eingabenText = () => {
   return teile.length ? teile.join(', ') : 'Beispiel';
 };
 zeigeVerlauf();
-$('verlauf-leeren').onclick = () => { verlauf = []; verlaufAuswahl.clear(); speichereVerlauf(); zeigeVerlauf(); };
+$('verlauf-leeren').onclick = () => { verlauf = []; verlaufAuswahl.clear(); zeigeVerlauf(); };
 
 const kopiereText = async (text, b) => {
   try {
