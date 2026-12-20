@@ -4,7 +4,7 @@
 
 Gerechnet wird im Browser. Eigene Dateien, Skripte und Ergebnisse verlassen den PC nicht; die Seite sendet nichts.
 Eingelesene Dateien, das Skript und der Verlauf der Läufe liegen nur im Arbeitsspeicher des Browsers und sind nach
-dem Neuladen weg. Bis Release v1.1.1.1 speicherte die Seite auf Wunsch Dateien (IndexedDB) und immer ein selbst
+dem Neuladen weg. Bis Release v1.1.1.1 (ab v1.1.1.2 nicht mehr) speicherte die Seite auf Wunsch Dateien (IndexedDB) und immer ein selbst
 bearbeitetes Skript und die letzten 50 Läufe (`localStorage`); was eine ältere Fassung dort abgelegt hat, löscht die
 Seite beim Laden. Im lokalen Browserspeicher (`localStorage`) liegen nur noch: Farbschema, Aufteilung der Fenster,
 Umbrechen im Editor und die gemessene Rechenzeit je Realisation. Der Hinweis auf der Seite nennt das; löschen lässt es
