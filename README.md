@@ -3,7 +3,7 @@
 **Status: ruht seit 2026-12-19,** weil [aktuar3](https://github.com/56eli/aktuar3) Vorrang hat. Paketquelle, Rechner-Seite
 und Releases kommen weiter von hier und sind aktuell; wo es weitergeht, steht in der Roadmap unter „Wiederaufnahme“.
 Wie die aktuar-Repositories zusammenhängen: [Projektkarte](doku/PROJEKTKARTE.md). Was als Nächstes kommt:
-[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-19 (UTC) mit `main` `b37191b` (Release v1.1.1.1).
+[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-20 (UTC) mit `main` `b1428ad`; Release v1.1.1.1 = `b37191b`.
 
 aktuar4 ist [sicr](https://github.com/dskowasch/sicr) 1.1.1 (Commit `c0ad2ad`, stochastische
 Einzelschadenreservierung) auf Basis von [aktuar3](https://github.com/56eli/aktuar3) im Stand `f5a48ed` (schnelles R,
@@ -65,7 +65,7 @@ Realisationen. ¹ Ohne die R-Schleife um `roll_out_annuity`, die `Rprof` keiner 
 | Weg | Wo | Gut zu wissen |
 |---|---|---|
 | R-Paket installieren | [Paketquelle](https://56eli.github.io/aktuar4/), [neuestes Release](https://github.com/56eli/aktuar4/releases/latest) | Schnellster Weg. Windows (R 4.5/4.6) bekommt ein fertiges Binärpaket ohne Rtools. Es enthält eine DLL; auf verwalteten Rechnern muss die IT sie freigeben. |
-| Im Browser | [Rechner](https://56eli.github.io/aktuar4/rechner/) | Nichts zu installieren. Dieselbe Seite wie im Offline-Zip, nur aus dem Netz geladen: R-Skript, eigene Dateien, Excel-Ausgabe; die Daten bleiben im Browser. |
+| Im Browser | [Rechner](https://56eli.github.io/aktuar4/rechner/) | Nichts zu installieren. Dieselbe Seite wie im Offline-Zip: R-Skript, eigene Dateien, Excel-Ausgabe. Aus dem Internet kommt nur das Programm ([webR](https://github.com/r-wasm/webr) 0.6.1 mit R-Paketen und Editor); die Seite sendet keine Daten ([Datenschutz](doku/DATENSCHUTZ.md)). |
 | Offline | [sicrcpp-offline.zip](https://56eli.github.io/aktuar4/offline/sicrcpp-offline.zip) | Eigene Daten, ohne Installation, ohne DLL und ohne Internet; startet aus R oder RStudio im Browser. Anleitung: `LIESMICH.txt` im Zip. |
 
 So sieht der Rechner aus (Ergebnis nach einem Lauf; weitere Ansichten in [`doku/bilder/`](doku/bilder/)):

@@ -1,0 +1,33 @@
+[← README](../README.md)
+
+# Datenschutz: was der Rechner lädt und sendet
+
+Gerechnet wird im Browser. Eigene Dateien, Skripte und Ergebnisse verlassen den PC nicht; die Seite sendet nichts.
+Eingelesene Dateien liegen nur im Arbeitsspeicher des Browsers und sind nach dem Neuladen weg. Die Seite merkt sich
+keine Dateien mehr (bis Release v1.1.1.1 ging das auf Wunsch per IndexedDB); was eine ältere Fassung dort abgelegt
+hat, löscht die Seite beim Laden. Im Browser gemerkt werden nur Farbschema, Aufteilung der Fenster, Umbrechen im
+Editor und ein eigenes Skript.
+
+| Weg | Was aus dem Internet kommt |
+|---|---|
+| [Rechner](https://56eli.github.io/aktuar4/rechner/) | Nur das Programm: [webR](https://github.com/r-wasm/webr) in der festen Version 0.6.1 (in `.github/workflows/webr.yml`, `WEBR`) mit den R-Paketen und dem Editor (CodeMirror 5), alles von `56eli.github.io` und nur als Download. webR lädt einzelne eigene Dateien auch nach „Bereit“ noch nach. |
+| Offline-Zip | Nichts. Alles kommt aus dem entpackten Ordner, ausgeliefert von `start.R` an `127.0.0.1`. |
+
+![Hinweis im Tab „Daten“ (Offline-Zip)](bilder/datenschutz.png)
+
+## Messung
+
+**Rechner**, 2026-12-20 (UTC), Chromium über Playwright auf br1, Stand der Seite: v1.1.1.1. Seite geladen bis
+„Bereit“, dann das Beispielskript berechnet; aufgezeichnet wurde jede Anfrage der Seite:
+
+| Phase | Anfragen | Ziel | Art |
+|---|---:|---|---|
+| Laden bis „Bereit“ | 37 | `56eli.github.io` | 36 GET, 1 HEAD |
+| Berechnen | 6 | `56eli.github.io` | GET (webR-Dateien unter `webr/vfs/`) |
+
+Keine Anfrage ging an einen anderen Server, keine hatte einen Inhalt (kein POST, kein Upload).
+
+**Offline-Zip:** `offline/test.mjs` bricht jede Anfrage ab, die nicht an `127.0.0.1` geht, und schlägt fehl, wenn es
+eine gab. Der Test läuft in jedem Build (`.github/workflows/webr.yml`, Schritt „Offline testen“). Er prüft auch den
+Datenschutzhinweis, dass es keinen Schalter zum Merken mehr gibt, dass Dateien nach dem Neuladen weg sind und dass
+die IndexedDB älterer Fassungen gelöscht wird.
