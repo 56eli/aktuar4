@@ -3,30 +3,40 @@
 **Status: ruht seit 2026-12-19,** weil [aktuar3](https://github.com/56eli/aktuar3) Vorrang hat. Paketquelle, Rechner-Seite
 und Releases kommen weiter von hier und sind aktuell; wo es weitergeht, steht in der Roadmap unter „Wiederaufnahme“.
 Wie die aktuar-Repositories zusammenhängen: [Projektkarte](doku/PROJEKTKARTE.md). Was als Nächstes kommt:
-[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-19 mit `main` `e57d624`.
+[Roadmap](doku/ROADMAP.md). Abgeglichen am 2026-12-19 (UTC) mit `main` `b37191b` (Release v1.1.1.1).
 
 aktuar4 ist [sicr](https://github.com/dskowasch/sicr) 1.1.1 (Commit `c0ad2ad`, stochastische
-Einzelschadenreservierung) auf Basis von [aktuar3](https://github.com/56eli/aktuar3) (schnelles R, bitgleich zu
-sicr 1.1.1). Die Simulationsschleife von `sicr()` ist in C++ neu geschrieben. Gleicher Seed, gleiche Schadenverläufe;
-die Ergebnisse weichen nur in der Rundung ab. `options(sicr.engine = "r")` schaltet auf die R-Rechnung von aktuar3
-zurück. Das Paket heißt `sicrcpp`, damit es neben dem Original installiert sein kann; die Funktionen heißen gleich.
+Einzelschadenreservierung) auf Basis von [aktuar3](https://github.com/56eli/aktuar3) im Stand `f5a48ed` (schnelles R,
+bitgleich zu sicr 1.1.1). Die Simulationsschleife von `sicr()` ist in C++ neu geschrieben. Gleicher Seed, gleiche
+Schadenverläufe; die Ergebnisse weichen nur in der Rundung ab. `options(sicr.engine = "r")` schaltet auf die R-Rechnung
+von aktuar3 zurück. Das Paket heißt `sicrcpp`, damit es neben dem Original installiert sein kann; die Funktionen
+heißen gleich.
+
+**Version und Release:** [v1.1.1.1](https://github.com/56eli/aktuar4/releases/tag/v1.1.1.1) (19.12.2026, Commit
+`b37191b`). Die ersten drei Stellen sind die sicr-Version, die vierte zählt die Builds von aktuar4. Das Release enthält
+das Quellpaket, Windows-Binärpakete für R 4.5 und 4.6 und `sicrcpp-offline.zip` (79,8 MB, entpackt 91,4 MB).
 
 ## Geschwindigkeit
 
-`sicr()` auf dem vollen Beispieldatensatz, Seed 12345, auf br1 (2 Kerne ARM). sicr 1.1.1 und aktuar3 gemessen am
-18.12.2026, aktuar4 am 19.12.2026:
+`sicr()` auf dem vollen Beispieldatensatz, Seed 12345, auf br1 (2 Kerne ARM). Je Spalte: Repository, Commit, Messtag
+(UTC).
 
-| Simulationen | sicr 1.1.1 | aktuar3 (R) | aktuar4 in R (C++) | aktuar4 im Browser (webR)² | aktuar4 Offline-Zip (webR) |
+| Simulationen | sicr 1.1.1 `c0ad2ad` (18.12.) | aktuar3 `f5a48ed` (18.12.) | aktuar3 `main` `1d95502` (19.12.) | aktuar4 v1.1.1.1 `b37191b` in R (19.12.) | aktuar4 v1.1.1.1 `b37191b` im Browser (webR, 19.12.) |
 |---:|---:|---:|---:|---:|---:|
-| 1.000 | 2 Min. 53 s | 53 s | 3,0 s | 28,5 s | 28,7 s |
-| 10.000 | 28 Min. 30 s | 8 Min. 5 s | 29 s | 4 Min. 36 s | 4 Min. 37 s |
+| 1.000 | 2 Min. 53 s | 53 s | 29 s | 3,3 s | 29,8 s |
+| 10.000 | 28 Min. 30 s | 8 Min. 5 s | 5 Min. 1 s | 29 s | 4 Min. 58 s |
 
-- **In R (C++):** das Paket in einem installierten R, so wie es auf dem Arbeits-PC laufen soll.
-- **Browser und Offline-Zip:** derselbe C++-Kern als WebAssembly in webR. Das ist etwa 10-mal langsamer als in R,
-  aber schneller als aktuar3.
-- **Ergebnisse:** Alle Varianten liefern dieselben Summen auf den Cent.
-- ² Gemessen mit der alten Rechner-Seite (Stand `9f735db`); seither ist der Rechner dieselbe Seite wie das
-  Offline-Zip, also gilt die Spalte daneben.
+- **aktuar3 `f5a48ed`** ist der Stand, den aktuar4 als R-Rechnung enthält. **aktuar3 `main`** ist die Arbeit aus
+  [aktuar3#18](https://github.com/56eli/aktuar3/issues/18) seither, nur R, ein Kern.
+- **In R (C++):** das Paket in einem installierten R, so wie es auf dem Arbeits-PC laufen soll. Bei 10.000
+  Simulationen etwa 60-mal schneller als sicr 1.1.1 und etwa 10-mal schneller als aktuar3 `main`.
+- **Im Browser:** derselbe C++-Kern als WebAssembly in webR, gemessen mit dem Offline-Zip aus dem Release. Der
+  [Rechner](https://56eli.github.io/aktuar4/rechner/) ist dieselbe Seite. Etwa 10-mal langsamer als in R und damit
+  etwa so schnell wie aktuar3 `main` in R.
+- **Ergebnisse:** Alle Varianten liefern dieselben Summen auf den Cent. Der Browser liefert `identical()` dasselbe
+  `sim_result` wie aktuar4 in R.
+- **Start im Browser** (Offline-Zip, gemessen auf einem Ryzen 5 2400G, #22): „Bereit“ nach 5,4 s, das erste
+  Ergebnis des Beispiellaufs (100 Simulationen) nach 18,5 s, das erste `library(dplyr)` dauert 1,6 s.
 
 Details: [doku/MESSUNG.md](doku/MESSUNG.md).
 
@@ -34,7 +44,8 @@ Details: [doku/MESSUNG.md](doku/MESSUNG.md).
 
 Jede Rechenfunktion in [`src/sim_kern.cpp`](src/sim_kern.cpp) ersetzt eine R-Funktion aus sicr 1.1.1 und heißt wie sie;
 `sicr_sim_known_cpp` ersetzt die Simulationsschleife.
-Zeit für 1.000 Simulationen, voller Beispieldatensatz, Seed 12345, ein Lauf auf br1 am 2026-12-19 (UTC):
+Zeit für 1.000 Simulationen, voller Beispieldatensatz, Seed 12345, ein Lauf auf br1 am 2026-12-19 (UTC), Stand `866d170`
+(`src/` ist bis v1.1.1.1 unverändert):
 
 | C++-Funktion | ersetzt in sicr 1.1.1 | rechnet | R | C++ | Faktor |
 |---|---|---|---:|---:|---:|
@@ -68,4 +79,5 @@ library(sicrcpp)
 
 Benutzung wie im Original: [Vignette von sicr](https://dskowasch.github.io/sicr/articles/sicr.html).
 Die Geschwindigkeitsarbeit in reinem R (Schritte 1–5) ist in
-[aktuar3](https://github.com/56eli/aktuar3/blob/main/doku/GESCHWINDIGKEIT.md) beschrieben.
+[aktuar3](https://github.com/56eli/aktuar3/blob/main/doku/GESCHWINDIGKEIT.md) beschrieben, die dritte Runde in
+[aktuar3#18](https://github.com/56eli/aktuar3/issues/18).

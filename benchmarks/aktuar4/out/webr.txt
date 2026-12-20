@@ -7,3 +7,10 @@ seite n=10000 Gesamtzeit sicr(): 276,488 s | Klick bis fertig 277.3 s | Brutto 1
 offline n=10000 DONE sicr() 277.01 s | Fertig in 4:40.684 | ab Seitenaufruf 296.5 s | cpp_calls 1 | aussen 0 | 2026-12-19T08:28:51.952Z
 offline n=1000 DONE sicr() 28.48 s | Fertig in 0:32.008 | engine_cpp_calls 1 | Anfragen nach außen 0 | 2026-12-19T08:31:31.122Z
 vergleich offline n=1000 sim_result gegen ak4-n1000.rds (in R): dim TRUE dimnames TRUE max rel 0 | identical(sim_result, ak4) TRUE
+# 2026-12-19 ab 22:56 UTC: Offline-Zip aus Release v1.1.1.1 (b37191b), webr-offline.mjs mit n in eigener Variable. Erster Versuch unter fremder Last (anderes R auf br1):
+offline n=1000 DONE sicr() 34.08 s | Fertig in 39,1 s | engine_cpp_calls 1 | Anfragen nach außen 0 | 2026-12-19T22:57:28.926Z
+offline n=10000 DONE sicr() 361.48 s | Fertig in 6 min 6 s | engine_cpp_calls 1 | Anfragen nach außen 0 | 2026-12-19T23:04:06.864Z
+# zweiter Versuch ohne andere R-Prozesse (davor die Last):
+load 0.95 offline n=1000 DONE sicr() 29.79 s | Fertig in 33,9 s | engine_cpp_calls 1 | Anfragen nach außen 0 | 2026-12-19T23:30:53.256Z
+load 1.40 offline n=10000 DONE sicr() 298.2 s | Fertig in 5 min 2 s | engine_cpp_calls 1 | Anfragen nach außen 0 | 2026-12-19T23:36:15.647Z
+vergleich v1.1.1.1 sim_result gegen ak4-n1000/-n10000 (R, b37191b): 1000 identical: TRUE  10000 identical: TRUE  

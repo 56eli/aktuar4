@@ -4,30 +4,51 @@
 
 Gerechnet wurde `sicr()` mit dem vollen Beispieldatensatz des Pakets: bekannte Großschäden, aktive und künftige
 Renten, IBNR, XL- und Quotenrückversicherung, Seed 12345. Gemessen auf br1 (2 Kerne ARM Neoverse-N1, R 4.3.3),
-jeder Lauf einzeln, nacheinander:
+jeder Lauf einzeln, nacheinander. Gemessene Stände (Messtag UTC):
 
-- Legacy sicr 1.1.1 und aktuar3 am 18.12.2026.
-- aktuar4 am 19.12.2026, Stand `470def5`: in R, im Browser und im Offline-Zip.
+| Spalte | Repository und Stand | Messtag |
+|---|---|---|
+| Legacy sicr 1.1.1 | [dskowasch/sicr](https://github.com/dskowasch/sicr) `c0ad2ad` | 18.12.2026 |
+| aktuar3 `f5a48ed` | aktuar3 `f5a48ed`, der Stand, den aktuar4 als R-Rechnung enthält | 18.12.2026 |
+| aktuar3 `main` | aktuar3 `1d95502` (nach #29), Arbeit aus [aktuar3#18](https://github.com/56eli/aktuar3/issues/18), nur R, ein Kern | 19.12.2026 |
+| aktuar4 in R | aktuar4 v1.1.1.1 `b37191b`, Paket aus dem Quellcode installiert | 19.12.2026 |
+| aktuar4 im Browser | `sicrcpp-offline.zip` aus dem Release v1.1.1.1, Chromium headless | 19.12.2026 |
 
-| Simulationen | Legacy sicr 1.1.1 | aktuar3 (optimiertes R) | aktuar4 in R (C++) | aktuar4 im Browser (webR) | aktuar4 Offline-Zip (webR) |
+| Simulationen | Legacy sicr 1.1.1 | aktuar3 `f5a48ed` | aktuar3 `main` | aktuar4 in R (C++) | aktuar4 im Browser (webR) |
 |---:|---:|---:|---:|---:|---:|
-| 1.000 | 2 Min. 53 s | 53 s | 3,0 s | 28,5 s | 28,7 s |
-| 10.000 | 28 Min. 30 s | 8 Min. 5 s | 29 s | 4 Min. 36 s | 4 Min. 37 s |
-| je Simulation (bei 10.000) | 171 ms | 48 ms | 2,9 ms | 28 ms | 28 ms |
+| 1.000 | 2 Min. 53 s | 53 s | 29 s | 3,3 s | 29,8 s |
+| 10.000 | 28 Min. 30 s | 8 Min. 5 s | 5 Min. 1 s | 29 s | 4 Min. 58 s |
+| je Simulation (bei 10.000) | 171 ms | 48 ms | 30 ms | 2,9 ms | 30 ms |
 
-aktuar4 in R ist damit etwa **60-mal schneller als Legacy sicr** und etwa **17-mal schneller als aktuar3**.
+- **Wiederholungen:** aktuar4 in R lief dreimal mit 1.000 (3,0 / 3,5 / 3,3 s) und zweimal mit 10.000 Simulationen
+  (29,2 / 28,5 s); aktuar3 `main` zweimal mit 1.000 (29,2 / 28,2 s) und einmal mit 10.000. Die Tabelle nennt den
+  Median.
+- **Last:** Während der Läufe in R lag die Last bei 1,8–3,1, weil andere Arbeit auf br1 lief. Die Läufe im Browser
+  liefen bei Last 0,95 und 1,4 ohne andere R-Prozesse. Ein erster Versuch unter fremder Last brauchte 34,1 s und 6 Min. 1 s; beide
+  Versuche stehen in `out/webr.txt`.
+- **Browser gegen `470def5`:** Am Morgen des 19.12. brauchte das Offline-Zip von `470def5` 28,7 s und 4 Min. 37 s.
+  v1.1.1.1 ist damit 4–8 % langsamer; die Ursache ist nicht untersucht.
+- **Gegenprobe aktuar4:** Der Stand `470def5` vom Morgen des 19.12. brauchte 3,0 s und 28,7 s. Die Ausgabe von
+  v1.1.1.1 ist mit seiner `identical()`.
 
-**Browser und Offline-Zip:** Beide rechnen mit demselben C++-Kern, übersetzt nach WebAssembly und ausgeführt in
-webR (R im Browser, Chromium headless). Das ist etwa 10-mal langsamer als aktuar4 in R. Es bleibt etwa 6-mal
-schneller als Legacy sicr und knapp 2-mal schneller als aktuar3. Unterschiede zur Messung in R:
+aktuar4 in R ist bei 10.000 Simulationen etwa **60-mal schneller als Legacy sicr**, etwa **17-mal schneller als
+aktuar3 `f5a48ed`** und etwa **10-mal schneller als aktuar3 `main`**.
 
-- Beide rufen `sicr()` mit `progress = TRUE, summary = FALSE` auf, die Messung in R mit `progress = FALSE,
+**Browser:** Der Browser rechnet mit demselben C++-Kern, übersetzt nach WebAssembly und ausgeführt in webR (R im
+Browser). Der Rechner auf Pages ist dieselbe Seite wie das Offline-Zip. Etwa 10-mal langsamer als aktuar4 in R
+und damit etwa so schnell wie aktuar3 `main` in R. Unterschiede zur Messung in R:
+
+- Der Browser ruft `sicr()` mit `progress = TRUE, summary = FALSE` auf, die Messung in R mit `progress = FALSE,
   summary = TRUE`.
 - Die Zeit misst nur `sicr()`, ohne Laden von webR und ohne Datenaufbereitung davor. Das ganze Beispielskript im
-  Offline-Zip (mit Aggregation und Excel-Datei) braucht 33 s bei 1.000 und 4 Min. 41 s bei 10.000 Simulationen.
+  Offline-Zip (mit Aggregation und Excel-Datei) braucht 34 s bei 1.000 und 5 Min. 2 s bei 10.000 Simulationen.
+- Die Seite setzt seit dem Arbeitsbereich (#20) die Zahl in `sicr(n = …` auf ihr Eingabefeld. Das Messskript
+  `webr-offline.mjs` übergibt n deshalb in einer eigenen Variablen und bricht ab, wenn eine andere Zahl gerechnet
+  wurde. Ältere Läufe in `out/webr.txt` (Stand `470def5`, vor #20) sind davon nicht betroffen; ihr `sim_result`
+  ist mit dem Lauf in R `identical()`.
 - Ein Lauf am 18.12.2026 mit älterem Stand brauchte in R 4,2 s und 38 s; die Ausgabe war dieselbe.
 
-**Ergebnisse:** Alle drei Varianten liefern bei gleichem Seed dieselben Werte:
+**Ergebnisse:** Alle Varianten liefern bei gleichem Seed dieselben Werte:
 
 | | 1.000 Simulationen | 10.000 Simulationen |
 |---|---:|---:|
@@ -35,9 +56,10 @@ schneller als Legacy sicr und knapp 2-mal schneller als aktuar3. Unterschiede zu
 | Rückversicherung (Best Estimate) | 47.391.505,07 € | 47.397.332,16 € |
 | Standardfehler brutto / XL | 0,20 % / 0,80 % | 0,06 % / 0,26 % |
 
-- **Legacy und aktuar3** sind bitgleich.
-- **Browser:** „Brutto gesamt“ ist bei 1.000 und 10.000 Simulationen auf den Cent gleich.
-- **Offline-Zip:** `sim_result` ist bei 1.000 Simulationen bitgleich mit aktuar4 in R (`identical()`). CI
+- **Legacy und aktuar3 `f5a48ed`** sind bitgleich.
+- **aktuar3 `main`:** Die Zusammenfassungen sind dieselben wie bei Legacy. Einzelne Zellen der Ausgabe weichen um
+  höchstens 5·10⁻¹⁶ des größten Werts ab, also reine Rundung.
+- **Browser:** `sim_result` ist bei 1.000 und 10.000 Simulationen bitgleich mit aktuar4 in R (`identical()`). CI
   vergleicht es bei jedem Build mit 100 Simulationen.
 - **aktuar4** weicht davon in keiner Summe um einen Cent ab. Die größte Abweichung in einer einzelnen Zelle der
   Ausgabe beträgt 6·10⁻¹⁶ des größten Werts, also reine Rundung.
@@ -76,7 +98,7 @@ abwechselnd alt und neu, Median:
   Sekunden.
 
 **dplyr und tidyr bei Bedarf:** Seit #22 liegen dplyr, tidyr und ihre Abhängigkeiten wieder im Ordner (33
-Paketdateien, 91,4 MB statt 86,9 MB). Die Seite installiert sie erst, wenn ein Skript sie nennt. Gemessen am
+Paketdateien; der entpackte Ordner hat 91,4 MB statt 86,9 MB, das Zip 79,8 MB). Die Seite installiert sie erst, wenn ein Skript sie nennt. Gemessen am
 19.12.2026 mit [`benchmarks/start/vergleich.mjs`](../benchmarks/start/vergleich.mjs) auf einem ruhigen Rechner
 (AMD Ryzen 5 2400G, 8 Threads, 15,6 GB, Linux, Chrome), je 5 Kaltstarts und 15 weitere Starts, abwechselnd,
 Median:
@@ -93,9 +115,10 @@ Skripte und Rohdaten liegen in [`benchmarks/aktuar4/`](../benchmarks/aktuar4/):
 - `run.R`: ein Lauf in R.
 - `plan.sh`: alle sechs Läufe in R.
 - `compare.R`: der Vergleich der Ausgaben.
-- Die Spalte „im Browser“ maß die alte Rechner-Seite `pages/rechner.html` (Stand `9f735db`, Skript
+- `webr-offline.mjs`: ein Lauf des Offline-Zips `sicrcpp-offline.zip`. Aufruf:
+  `node webr-offline.mjs <zip> <n> [ausgabeordner]`; mit Ordner legt es `sim_result.rds` zum Vergleich ab.
+- Die Zeilen `seite` in `out/webr.txt` maßen die alte Rechner-Seite `pages/rechner.html` (Stand `9f735db`, Skript
   `webr-seite.mjs` dort). Seither ist der Rechner unter `/rechner/` derselbe Ordner wie im Offline-Zip.
-- `webr-offline.mjs`: ein Lauf des Offline-Zips `sicrcpp-offline.zip`.
 - `out/`: Zeiten, Zusammenfassungen und Vergleich; `times.txt` für R, `webr.txt` für Browser und Offline-Zip.
 
 Mikrovergleich je Baustein: `Rscript bench/engine.R 100`.
