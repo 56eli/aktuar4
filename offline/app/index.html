@@ -195,16 +195,14 @@
     padding: 0 4px; height: 20px; }
   .weg:hover:not(:disabled) { color: var(--fehler); background: var(--fehler-hg); }
   .hinweis { color: var(--leise); font-size: 11px; margin: 8px 0 0; }
-  .daten-optionen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px;
-    font-size: 12px; }
-  .daten-optionen label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
-  .daten-optionen input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--akzent); }
-  .hinweis-inline { color: var(--leise); font-size: 11px; }
+  .datenschutz { margin-top: 10px; padding: 6px 8px; border-left: 3px solid var(--akzent); background: var(--pane);
+    font-size: 12px; line-height: 1.5; }
+  .datenschutz p { margin: 0; }
+  .datenschutz p + p { margin-top: 4px; }
   .datei-details td { padding: 3px 6px 6px; background: var(--pane); }
   .datei-pruefzeile { font-size: 11px; line-height: 1.5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .datei-pruefzeile.ok { color: var(--ok); }
   .datei-pruefzeile.fehler { color: var(--fehler); }
-  .wiederhergestellt { color: var(--meldung); font-size: 11px; }
   .ergebnis-aktionen { margin: 0 0 6px; }
   .leer { color: var(--leise); font-size: 12px; margin: 0; }
   .kennzahlen { width: 100%; max-width: 560px; }
@@ -397,10 +395,19 @@
                 <th class="groesse">Spalten</th><th>Trennzeichen</th><th></th></tr></thead>
               <tbody id="dateien"></tbody>
             </table>
-            <div class="daten-optionen">
-              <label for="dateien-merken"><input type="checkbox" id="dateien-merken"> Dateien in diesem Browser merken</label>
-              <button id="gemerkte-loeschen" type="button">Gemerkte Dateien löschen</button>
-              <span class="hinweis-inline" id="daten-persist-hinweis"></span>
+            <div class="datenschutz" id="datenschutz">
+              <p><b>Datenschutzhinweis.</b> Sämtliche Berechnungen erfolgen lokal im Browser. Eingelesene Dateien,
+                Skripte und Ergebnisse werden zu keinem Zeitpunkt an einen Server übermittelt; die Anwendung erzeugt
+                keinen ausgehenden Datenverkehr mit Nutzerdaten.</p>
+              <p id="datenschutz-quelle">Aus dem Internet geladen werden ausschließlich die Programmdateien: die
+                Laufzeitumgebung <a href="https://github.com/r-wasm/webr" target="_blank" rel="noopener noreferrer">webR</a>
+                in der fest hinterlegten Version <span class="webr-pin">0.6.1</span> sowie die zugehörigen R-Pakete
+                und der Editor, bereitgestellt über GitHub Pages (56eli.github.io). Diese Abrufe übertragen keine
+                Nutzerdaten.</p>
+              <p>Eingelesene Dateien verbleiben im Arbeitsspeicher und werden beim Schließen oder Neuladen der Seite
+                verworfen. Im lokalen Browserspeicher abgelegt werden lediglich Anzeigeeinstellungen, ein selbst
+                bearbeitetes Skript, der Verlauf der letzten 50 Berechnungen und ein Laufzeitmesswert; diese Einträge lassen
+                sich über die Browsereinstellungen löschen.</p>
             </div>
             <p class="hinweis">Hochgeladene Dateien liegen im Ordner <code>daten/</code>, z. B. <code>read.csv2("daten/schaeden.csv")</code>.</p>
           </div>
@@ -550,9 +557,15 @@ themaWahl.addEventListener('change', () => {
 });
 // Derselbe Ordner läuft lokal über start.R und auf GitHub Pages unter /rechner/.
 const LOKAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
-$('statusleiste-text').textContent = 'Gerechnet wird im Browser; die Daten verlassen den Rechner nicht.'
-  + (LOKAL ? ' · lokal über start.R' : ' · Online-Fassung, dieselbe Seite wie im Offline-Zip');
-if (!LOKAL) { document.querySelector('.marke span').textContent = 'online'; document.title = 'sicrcpp online'; }
+$('statusleiste-text').textContent = 'Berechnung lokal im Browser; keine Übermittlung von Nutzerdaten.'
+  + (LOKAL ? ' · lokal über start.R' : '');
+if (LOKAL) $('datenschutz-quelle').textContent = 'Die Laufzeitumgebung webR in der fest hinterlegten Version '
+  + document.querySelector('.webr-pin').textContent + ' sowie die zugehörigen R-Pakete und der Editor werden aus dem '
+  + 'entpackten Ordner über start.R bereitgestellt; eine Internetverbindung ist nicht erforderlich.';
+// „offline“ nur im Offline-Zip; auf GitHub Pages lädt die Seite ihre Programmdateien aus dem Internet.
+else { document.querySelector('.marke span').remove(); document.title = 'sicrcpp'; }
+// Frühere Fassungen konnten Dateien im Browser merken (IndexedDB); was dort noch liegt, wird gelöscht.
+try { indexedDB.deleteDatabase('sicr-offline-dateien'); localStorage.removeItem('sicr-dateien-merken'); } catch {}
 
 // ---- Teilergrößen (wie RStudio: eine senkrechte, je Spalte eine waagerechte Trennlinie) ----
 const LAYOUT_KEY = 'sicr-layout';
@@ -1198,10 +1211,6 @@ const zeigeDateien = () => {
   for (const [name, info] of [...dateien].sort((a, b) => a[0].localeCompare(b[0]))) {
     const tr = document.createElement('tr');
     const tdN = document.createElement('td'); tdN.textContent = name; tdN.title = 'daten/' + name;
-    if (info.wiederhergestellt) {
-      const w = document.createElement('span'); w.className = 'wiederhergestellt';
-      w.textContent = ' (aus letzter Sitzung wiederhergestellt)'; tdN.append(w);
-    }
     const tdG = document.createElement('td'); tdG.className = 'groesse'; tdG.textContent = groesse(info.groesse);
     const tdZ = document.createElement('td'); tdZ.className = 'groesse';
     tdZ.textContent = info.rows != null ? info.rows.toLocaleString('de-DE') : '…';
@@ -1216,7 +1225,6 @@ const zeigeDateien = () => {
         try { await webR.evalRVoid('unlink(file.path("daten", f))', { env: { f: name } }); } catch {}
       }
       dateien.delete(name);
-      try { await idbLoeschen(name); } catch {}
       let geaendert = false;
       for (const def of EINGABEN) {
         if ($(def.id).value === name) { $(def.id).value = ''; geaendert = true; }
@@ -1385,79 +1393,6 @@ const ladeDateiInfo = async (name) => {
   } catch (e) { info.infoFehler = String(e); }
 };
 
-// ---- IndexedDB: Dateien nur auf Wunsch in diesem Browser merken ----
-const DB_NAME = 'sicr-offline-dateien';
-const MERKEN_KEY = 'sicr-dateien-merken';
-const merkenBox = $('dateien-merken');
-const dbOeffnen = () => new Promise((ok, nein) => {
-  const req = indexedDB.open(DB_NAME, 1);
-  req.onupgradeneeded = () => {
-    if (!req.result.objectStoreNames.contains('dateien')) req.result.createObjectStore('dateien', { keyPath: 'name' });
-  };
-  req.onsuccess = () => ok(req.result); req.onerror = () => nein(req.error);
-});
-const idbAktion = async (modus, fn) => {
-  const db = await dbOeffnen();
-  try {
-    return await new Promise((ok, nein) => {
-      const tx = db.transaction('dateien', modus);
-      const req = fn(tx.objectStore('dateien'));
-      let ergebnis;
-      if (req) req.onsuccess = () => { ergebnis = req.result; };
-      tx.oncomplete = () => ok(ergebnis);
-      tx.onerror = () => nein(tx.error); tx.onabort = () => nein(tx.error);
-    });
-  } finally { db.close(); }
-};
-const idbSpeichern = (name, info) => idbAktion('readwrite', (s) => s.put({
-  name, bytes: info.bytes, groesse: info.groesse, semikolon: !!info.semikolon }));
-const idbLoeschen = (name) => idbAktion('readwrite', (s) => s.delete(name));
-const idbAllesLoeschen = () => idbAktion('readwrite', (s) => s.clear());
-const idbAlle = async () => {
-  const db = await dbOeffnen();
-  try {
-    return await new Promise((ok, nein) => {
-      const tx = db.transaction('dateien', 'readonly');
-      const req = tx.objectStore('dateien').getAll();
-      req.onsuccess = () => ok(req.result || []); req.onerror = () => nein(req.error);
-    });
-  } finally { db.close(); }
-};
-const aktualisiereMerkenHinweis = () => {
-  $('daten-persist-hinweis').textContent = merkenBox.checked
-    ? 'Dateien werden in diesem Browser gemerkt.'
-    : 'Hochgeladene Dateien gehen beim Neuladen verloren.';
-};
-merkenBox.checked = localStorage.getItem(MERKEN_KEY) === '1';
-aktualisiereMerkenHinweis();
-merkenBox.addEventListener('change', async () => {
-  localStorage.setItem(MERKEN_KEY, merkenBox.checked ? '1' : '0');
-  aktualisiereMerkenHinweis();
-  try {
-    if (merkenBox.checked) {
-      for (const [name, info] of dateien) await idbSpeichern(name, info);
-    } else {
-      await idbAllesLoeschen();
-    }
-  } catch {}
-});
-$('gemerkte-loeschen').onclick = async () => {
-  try { await idbAllesLoeschen(); } catch {}
-};
-const stelleGemerkteDateienHer = async () => {
-  if (!merkenBox.checked) return;
-  let gespeichert = [];
-  try { gespeichert = await idbAlle(); } catch { return; }
-  for (const e of gespeichert) {
-    const bytes = e.bytes instanceof Uint8Array ? e.bytes : new Uint8Array(e.bytes);
-    await webR.FS.writeFile(`${HOME}/daten/${e.name}`, bytes);
-    dateien.set(e.name, { groesse: e.groesse ?? bytes.byteLength, semikolon: !!e.semikolon,
-      bytes, wiederhergestellt: true, pruefungen: [] });
-    await ladeDateiInfo(e.name);
-  }
-  zeigeDateien(); aktualisiereEigenHinweis();
-};
-
 const hinzufuegen = async (liste) => {
   if (!webR) return;
   let geaendert = false;
@@ -1473,10 +1408,6 @@ const hinzufuegen = async (liste) => {
     const info = { groesse: f.size, semikolon, bytes, pruefungen: [] };
     dateien.set(f.name, info);
     await ladeDateiInfo(f.name);
-    try {
-      if (merkenBox.checked) await idbSpeichern(f.name, info);
-      else await idbLoeschen(f.name);
-    } catch {}
     geaendert = true;
   }
   if (geaendert) {
@@ -1546,7 +1477,6 @@ const starteWebR = async ({ neustart = false } = {}) => {
     for (const [name, info] of dateien) {
       if (info.bytes) await neu.FS.writeFile(`${HOME}/daten/${name}`, info.bytes);
     }
-    if (!neustart) await stelleGemerkteDateienHer();
     if (generation === webRGeneration) {
       webRReady = true;
       // Grafik- und Excel-Pakete lädt sicrcpp erst bei Bedarf; hier im Leerlauf nach „Bereit“, damit der Start
@@ -2052,7 +1982,7 @@ const protokollText = (meta) => {
   lines.push('sicrcpp Protokoll');
   lines.push('Zeit (UTC): ' + z.toISOString());
   lines.push('Zeit (lokal): ' + z.toLocaleString('de-DE'));
-  lines.push('Seite: sicrcpp ' + (LOKAL ? 'offline ' : 'online ') + (meta.seitenVersion || SEITEN_VERSION));
+  lines.push('Seite: sicrcpp ' + (meta.seitenVersion || SEITEN_VERSION) + (LOKAL ? ' (start.R)' : ' (GitHub Pages)'));
   lines.push('sicrcpp: ' + ((meta.versionen && meta.versionen.sicrcpp) || 'unbekannt'));
   lines.push('R: ' + ((meta.versionen && meta.versionen.r) || 'unbekannt'));
   lines.push('webR: ' + ((meta.versionen && meta.versionen.webR) || 'nicht verfügbar'));

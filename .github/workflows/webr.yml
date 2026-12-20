@@ -105,6 +105,9 @@ jobs:
             "https://repo.r-wasm.org/bin/emscripten/contrib/$ver"
           cp offline/start.R offline/LIESMICH.txt "$o/"
           cp offline/app/index.html offline/app/beispiel.R "$o/app/"
+          # Der Datenschutzhinweis nennt die webR-Version; sie muss der hier festgelegten entsprechen.
+          grep -q "<span class=\"webr-pin\">${WEBR#v}</span>" "$o/app/index.html" \
+            || { echo "::error::Datenschutzhinweis in offline/app/index.html nennt nicht webR ${WEBR#v}"; exit 1; }
           npm pack --silent "codemirror@$CODEMIRROR" --pack-destination /tmp > /dev/null
           test "sha512-$(openssl dgst -sha512 -binary "/tmp/codemirror-$CODEMIRROR.tgz" | base64 -w0)" = "$CODEMIRROR_SHA512" \
             || { echo "::error::CodeMirror-Tarball hat nicht die erwartete Prüfsumme"; exit 1; }

@@ -2,9 +2,9 @@
 // Startet <ordner>/start.R mit Rscript, öffnet die Seite in Chromium (erst ohne ?auto für die Startfotos, dann mit
 // ?auto=1), bricht jede Anfrage ab, die nicht an 127.0.0.1 geht (= offline), wartet auf DONE/ERROR und legt die
 // Ergebnisdateien im Ausgabeordner ab. Prüft zusätzlich eigene Eingabedateien, Spalten-/Uploadprüfung, Stopp,
-// Verlauf, Tabellenkopie, Skript öffnen, Datei-Persistenz und Downloadnamen.
+// Verlauf, Tabellenkopie, Skript öffnen, Datenschutzhinweis und Downloadnamen.
 // Exit 1, wenn eine der Prüfungen (Start, default, Formular, eigene Eingaben, Uploadcheck, Stopp, Verlauf,
-// Kopieren, Skript öffnen, Merken, Downloadname) fehlschlägt, eine Anfrage nach außen ging oder ein Fehler
+// Kopieren, Skript öffnen, Datenschutz, Downloadname) fehlschlägt, eine Anfrage nach außen ging oder ein Fehler
 // nicht mit Zeile und auf Deutsch gemeldet wird.
 // PW_MODULE: Ordner mit node_modules (Standard: global), PW_PAKET: playwright oder playwright-core,
 // PW_CHANNEL: z. B. chrome (Browser des CI-Rechners).
@@ -306,31 +306,38 @@ try {
   const dOk = dVorOk && verlaufNach.anzahl >= 2 && verlaufNach.n === '10' && Number.isFinite(Number(verlaufNach.netto));
   console.log('(d) verlauf:', dOk, '| vor:', verlaufVor.anzahl, 'nach:', verlaufNach.anzahl, 'n:', verlaufNach.n);
 
-  // (g) Datei-Persistenz: off -> weg nach Neuladen, on -> exposure.csv wiederhergestellt.
+  // (g) Datenschutz: kein Merken mehr. Hinweis da (lokal: kein Internet), kein Merken-Schalter, Dateien nach dem
+  // Neuladen weg, und eine IndexedDB älterer Fassungen wird beim Laden gelöscht.
   await p.locator('.tab[data-ziel="ansicht-daten"]').click();
-  const dateienNachReload = await p.locator('#dateien tr:not(.datei-details)').count();
-  const hinweisOff = await p.textContent('#daten-persist-hinweis');
-  const merkenOff = await p.evaluate(() => !document.getElementById('dateien-merken').checked);
-  const gOffVor = dateienNachReload === 0 && /gehen beim Neuladen verloren/.test(hinweisOff) && merkenOff;
+  const hinweisG = await p.textContent('#datenschutz');
+  const gHinweis = /keinen ausgehenden Datenverkehr/.test(hinweisG) && /Internetverbindung ist nicht erforderlich/.test(hinweisG)
+    && /0\.6\.1/.test(hinweisG) && (await p.locator('#dateien-merken, #gemerkte-loeschen').count()) === 0;
   await p.locator('#hochladen').setInputFiles(path.join(testdaten, 'exposure.csv'));
   await p.waitForFunction(() => document.getElementById('dateien').textContent.includes('exposure.csv'), null, { timeout: 30000 });
+  await p.evaluate(() => new Promise((ok, nein) => {
+    const req = indexedDB.open('sicr-offline-dateien', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('dateien', { keyPath: 'name' });
+    // Ein Eintrag wie von älteren Fassungen: käme das Merken zurück, stünde gemerkt.csv nach dem Neuladen in der Liste.
+    req.onsuccess = () => {
+      const tx = req.result.transaction('dateien', 'readwrite');
+      tx.objectStore('dateien').put({ name: 'gemerkt.csv', bytes: new TextEncoder().encode('a;b\n1;2\n'), groesse: 8, semikolon: true });
+      tx.oncomplete = () => { req.result.close(); localStorage.setItem('sicr-dateien-merken', '1'); ok(); };
+      tx.onerror = () => nein(tx.error);
+    };
+    req.onerror = () => nein(req.error);
+  }));
   await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => !document.getElementById('los').disabled, null, { timeout: 300000 });
   await p.locator('.tab[data-ziel="ansicht-daten"]').click();
-  const nachReloadOff = await p.locator('#dateien tr:not(.datei-details)').count();
-  const keinExposure = !(await p.textContent('#dateien')).includes('exposure.csv');
-  const gOff = gOffVor && nachReloadOff === 0 && keinExposure;
-  await p.check('#dateien-merken');
+  const gWeg = (await p.locator('#dateien tr:not(.datei-details)').count()) === 0
+    && !/exposure\.csv|gemerkt\.csv/.test(await p.textContent('#dateien'));
+  const gAltDb = await p.evaluate(async () => !(await indexedDB.databases()).some((d) => d.name === 'sicr-offline-dateien')
+    && localStorage.getItem('sicr-dateien-merken') === null);
+  const gOk = gHinweis && gWeg && gAltDb;
+  console.log('(g) datenschutz:', gOk, '| hinweis:', gHinweis, '| weg:', gWeg, '| alte DB gelöscht:', gAltDb);
+  // Die folgenden Prüfungen (Protokoll mit SHA-256) brauchen exposure.csv wieder.
   await p.locator('#hochladen').setInputFiles(path.join(testdaten, 'exposure.csv'));
   await p.waitForFunction(() => document.getElementById('dateien').textContent.includes('exposure.csv'), null, { timeout: 30000 });
-  await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await p.waitForFunction(() => !document.getElementById('los').disabled, null, { timeout: 300000 });
-  await p.locator('.tab[data-ziel="ansicht-daten"]').click();
-  await p.waitForFunction(() => document.getElementById('dateien').textContent.includes('exposure.csv'), null, { timeout: 10000 });
-  const datenG = await p.textContent('#dateien');
-  const gOn = datenG.includes('exposure.csv') && datenG.includes('aus letzter Sitzung wiederhergestellt');
-  const gOk = gOff && gOn;
-  console.log('(g) merken:', gOk, '| off:', gOff, '| on:', gOn);
 
   // (f) Skript öffnen: Datei laden, Editorinhalt und Custom-Hinweis.
   const testSkriptPfad = path.join(ausgabe, 'test-oeffnen.R');

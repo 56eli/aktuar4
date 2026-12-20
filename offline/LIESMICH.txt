@@ -2,7 +2,8 @@ sicrcpp offline
 ===============
 
 Rechnet sicrcpp mit dem C++-Kern im Browser (WebAssembly über webR). Keine Installation, kein Internet, keine DLL.
-Die Daten verlassen den Rechner nicht. Dieselbe Seite gibt es online: https://56eli.github.io/aktuar4/rechner/
+Die Daten verlassen den Rechner nicht; die Seite sendet nichts. Dieselbe Seite ist der Rechner unter
+https://56eli.github.io/aktuar4/rechner/
 
 Starten
 -------
