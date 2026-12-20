@@ -566,10 +566,8 @@ if (LOKAL) $('datenschutz-quelle').textContent = 'Die Laufzeitumgebung webR in d
 else { document.querySelector('.marke span').remove(); document.title = 'sicrcpp'; }
 // Frühere Fassungen speicherten Dateien (IndexedDB), ein bearbeitetes Skript und den Verlauf im Browser; was dort
 // noch liegt, wird gelöscht.
-try {
-  indexedDB.deleteDatabase('sicr-offline-dateien');
-  for (const k of ['sicr-dateien-merken', 'sicr-skript', 'sicr-verlauf']) localStorage.removeItem(k);
-} catch {}
+try { for (const k of ['sicr-dateien-merken', 'sicr-skript', 'sicr-verlauf']) localStorage.removeItem(k); } catch {}
+try { indexedDB.deleteDatabase('sicr-offline-dateien'); } catch {}
 
 // ---- Teilergrößen (wie RStudio: eine senkrechte, je Spalte eine waagerechte Trennlinie) ----
 const LAYOUT_KEY = 'sicr-layout';
@@ -1850,7 +1848,6 @@ const verlaufHinzufuegen = (eintrag) => {
   verlauf.unshift(eintrag);
   if (verlauf.length > 50) verlauf.length = 50;
   verlaufAuswahl.clear();
-  verlauf = verlauf.slice(0, 50);
   zeigeVerlauf();
 };
 const eingabenText = () => {

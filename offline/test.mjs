@@ -460,6 +460,10 @@ try {
     && vergleich.einstellungen.some((x) => /Realisationen n/.test(x));
   console.log('(k) vergleich:', kOk, '| n:', histZwei.map((x) => x.n).join(','),
     '| B−A:', vergleich.diffText, '| erwartet:', erwarteteDifferenz.toFixed(2), '| diff:', vergleich.einstellungen.length, 'Zeilen');
+  // Nach geöffnetem Skript (f) und neuen Läufen (j, k) darf nichts davon im localStorage stehen.
+  const nichtsGespeichert = await p.evaluate(() => Object.keys(localStorage).filter((k) => /verlauf|skript|datei/i.test(k)));
+  const oOk = nichtsGespeichert.length === 0;
+  console.log('(o) nichts gespeichert:', oOk, '|', nichtsGespeichert.join(',') || '-');
   await p.selectOption('#thema', 'hell');
   await p.evaluate(() => { document.getElementById('ansicht-verlauf').scrollTop = 0; });
   await bild('vergleich-hell.png');
@@ -545,6 +549,6 @@ try {
     && f.erste_ms != null && f.ende_ms - f.erste_ms > 500
     && beispielGleich && rentenAus && customAktiv && wiederFrei && formOk && ergebnisSichtbar && umbrechenOk
     && aOk && bOk && cOk && dOk && eOk && fOk && gOk && hOk
-    && iOk && jOk && kOk && lOk && mOk && nOk;
+    && iOk && jOk && kOk && lOk && mOk && nOk && oOk;
 } finally { await b.close(); r.kill(); }
 process.exit(ok ? 0 : 1);
