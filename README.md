@@ -12,7 +12,7 @@ Schadenverläufe; die Ergebnisse weichen nur in der Rundung ab. `options(sicr.en
 von aktuar3 zurück. Das Paket heißt `sicrcpp`, damit es neben dem Original installiert sein kann; die Funktionen
 heißen gleich.
 
-**Version und Release:** [v1.1.1.2](https://github.com/56eli/aktuar4/releases/tag/v1.1.1.2) (20.12.2026): wie
+**Version und Release:** [v1.1.1.2](https://github.com/56eli/aktuar4/releases/tag/v1.1.1.2) (2026-12-20 UTC): wie
 v1.1.1.1, dazu der Datenschutzhinweis und keine im Browser gespeicherten Dateien, Skripte oder Verläufe
 ([Datenschutz](doku/DATENSCHUTZ.md)). Die ersten drei Stellen sind die sicr-Version, die vierte zählt die Builds von aktuar4. Das Release enthält
 das Quellpaket, Windows-Binärpakete für R 4.5 und 4.6 und `sicrcpp-offline.zip` (rund 80 MB, entpackt rund 91 MB).
