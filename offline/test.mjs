@@ -310,21 +310,27 @@ try {
   // Neuladen weg, und eine IndexedDB älterer Fassungen wird beim Laden gelöscht.
   await p.locator('.tab[data-ziel="ansicht-daten"]').click();
   const hinweisG = await p.textContent('#datenschutz');
-  const gHinweis = /null ausgehender Datenverkehr/.test(hinweisG) && /kein Internet/.test(hinweisG)
+  const gHinweis = /keinen ausgehenden Datenverkehr/.test(hinweisG) && /Internetverbindung ist nicht erforderlich/.test(hinweisG)
     && /0\.6\.1/.test(hinweisG) && (await p.locator('#dateien-merken, #gemerkte-loeschen').count()) === 0;
   await p.locator('#hochladen').setInputFiles(path.join(testdaten, 'exposure.csv'));
   await p.waitForFunction(() => document.getElementById('dateien').textContent.includes('exposure.csv'), null, { timeout: 30000 });
   await p.evaluate(() => new Promise((ok, nein) => {
     const req = indexedDB.open('sicr-offline-dateien', 1);
     req.onupgradeneeded = () => req.result.createObjectStore('dateien', { keyPath: 'name' });
-    req.onsuccess = () => { req.result.close(); localStorage.setItem('sicr-dateien-merken', '1'); ok(); };
+    // Ein Eintrag wie von älteren Fassungen: käme das Merken zurück, stünde gemerkt.csv nach dem Neuladen in der Liste.
+    req.onsuccess = () => {
+      const tx = req.result.transaction('dateien', 'readwrite');
+      tx.objectStore('dateien').put({ name: 'gemerkt.csv', bytes: new TextEncoder().encode('a;b\n1;2\n'), groesse: 8, semikolon: true });
+      tx.oncomplete = () => { req.result.close(); localStorage.setItem('sicr-dateien-merken', '1'); ok(); };
+      tx.onerror = () => nein(tx.error);
+    };
     req.onerror = () => nein(req.error);
   }));
   await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => !document.getElementById('los').disabled, null, { timeout: 300000 });
   await p.locator('.tab[data-ziel="ansicht-daten"]').click();
   const gWeg = (await p.locator('#dateien tr:not(.datei-details)').count()) === 0
-    && !(await p.textContent('#dateien')).includes('exposure.csv');
+    && !/exposure\.csv|gemerkt\.csv/.test(await p.textContent('#dateien'));
   const gAltDb = await p.evaluate(async () => !(await indexedDB.databases()).some((d) => d.name === 'sicr-offline-dateien')
     && localStorage.getItem('sicr-dateien-merken') === null);
   const gOk = gHinweis && gWeg && gAltDb;

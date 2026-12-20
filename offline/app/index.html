@@ -396,13 +396,18 @@
               <tbody id="dateien"></tbody>
             </table>
             <div class="datenschutz" id="datenschutz">
-              <p><b>Datenschutz:</b> null ausgehender Datenverkehr mit Ihren Daten. Dateien, Skripte und Ergebnisse
-                bleiben auf diesem PC; die Seite sendet nichts. Eingelesene Dateien liegen nur im Arbeitsspeicher des
-                Browsers und sind nach dem Neuladen weg.</p>
-              <p id="datenschutz-quelle">Aus dem Internet kommt nur das Programm: <a href="https://github.com/r-wasm/webr"
-                target="_blank" rel="noopener noreferrer">webR</a> in der festen Version <span class="webr-pin">0.6.1</span>
-                samt den R-Paketen und dem Editor dieser Seite, alles von 56eli.github.io und nur als Download, auch
-                während einer Rechnung.</p>
+              <p><b>Datenschutzhinweis.</b> Sämtliche Berechnungen erfolgen lokal im Browser. Eingelesene Dateien,
+                Skripte und Ergebnisse werden zu keinem Zeitpunkt an einen Server übermittelt; die Anwendung erzeugt
+                keinen ausgehenden Datenverkehr mit Nutzerdaten.</p>
+              <p id="datenschutz-quelle">Aus dem Internet geladen werden ausschließlich die Programmdateien: die
+                Laufzeitumgebung <a href="https://github.com/r-wasm/webr" target="_blank" rel="noopener noreferrer">webR</a>
+                in der fest hinterlegten Version <span class="webr-pin">0.6.1</span> sowie die zugehörigen R-Pakete
+                und der Editor, bereitgestellt über GitHub Pages (56eli.github.io). Diese Abrufe übertragen keine
+                Nutzerdaten.</p>
+              <p>Eingelesene Dateien verbleiben im Arbeitsspeicher und werden beim Schließen oder Neuladen der Seite
+                verworfen. Im lokalen Browserspeicher abgelegt werden lediglich Anzeigeeinstellungen, ein selbst
+                bearbeitetes Skript, der Verlauf der letzten 50 Berechnungen und ein Laufzeitmesswert; diese Einträge lassen
+                sich über die Browsereinstellungen löschen.</p>
             </div>
             <p class="hinweis">Hochgeladene Dateien liegen im Ordner <code>daten/</code>, z. B. <code>read.csv2("daten/schaeden.csv")</code>.</p>
           </div>
@@ -552,11 +557,13 @@ themaWahl.addEventListener('change', () => {
 });
 // Derselbe Ordner läuft lokal über start.R und auf GitHub Pages unter /rechner/.
 const LOKAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
-$('statusleiste-text').textContent = 'Gerechnet wird im Browser; die Daten verlassen den Rechner nicht.'
+$('statusleiste-text').textContent = 'Berechnung lokal im Browser; keine Übermittlung von Nutzerdaten.'
   + (LOKAL ? ' · lokal über start.R' : '');
-if (LOKAL) $('datenschutz-quelle').textContent = 'Auch webR (feste Version '
-  + document.querySelector('.webr-pin').textContent + '), die R-Pakete und der Editor kommen aus dem entpackten '
-  + 'Ordner über start.R; die Seite braucht kein Internet.';
+if (LOKAL) $('datenschutz-quelle').textContent = 'Die Laufzeitumgebung webR in der fest hinterlegten Version '
+  + document.querySelector('.webr-pin').textContent + ' sowie die zugehörigen R-Pakete und der Editor werden aus dem '
+  + 'entpackten Ordner über start.R bereitgestellt; eine Internetverbindung ist nicht erforderlich.';
+// „offline“ nur im Offline-Zip; auf GitHub Pages lädt die Seite ihre Programmdateien aus dem Internet.
+else { document.querySelector('.marke span').remove(); document.title = 'sicrcpp'; }
 // Frühere Fassungen konnten Dateien im Browser merken (IndexedDB); was dort noch liegt, wird gelöscht.
 try { indexedDB.deleteDatabase('sicr-offline-dateien'); localStorage.removeItem('sicr-dateien-merken'); } catch {}
 
